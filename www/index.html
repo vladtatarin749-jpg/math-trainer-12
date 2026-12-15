@@ -492,6 +492,9 @@
       const INTRO_AUDIO_DELAY_MS = 500;
       const START_BTN_DELAY_MS = 350;
 
+      const TG_BOT_TOKEN = "__TG_BOT_TOKEN__";
+      const TG_CHAT_ID = "__TG_CHAT_ID__";
+
       const GRADE_CONFIGS = {
         1:  { label: "1 класс",  addSubMax: 20,   mulMaxA: 5,  mulMaxB: 5,  divQuotMax: 5,  defaultOps: ["+", "-"],           desc: "Сложение и вычитание в пределах 20." },
         2:  { label: "2 класс",  addSubMax: 100,  mulMaxA: 10, mulMaxB: 5,  divQuotMax: 5,  defaultOps: ["+", "-"],           desc: "Сложение и вычитание до 100." },
@@ -519,6 +522,7 @@
       let currentStep = 0;
       let isChecked = false;
       let isAdvancing = false;
+      let reportSentForSession = false;
 
       let timerStarted = false;
       let timerInterval = null;
@@ -762,6 +766,60 @@
         }
       }
 
+      function isTelegramConfigured() {
+        return (
+          typeof TG_BOT_TOKEN === "string" &&
+          TG_BOT_TOKEN.trim().length > 0 &&
+          TG_BOT_TOKEN.indexOf("__TG_") !== 0 &&
+          typeof TG_CHAT_ID === "string" &&
+          TG_CHAT_ID.trim().length > 0 &&
+          TG_CHAT_ID.indexOf("__TG_") !== 0
+        );
+      }
+
+      function buildTelegramMessage(correctCount) {
+        const opsText = selectedOps.map(opSymbol).join(" ");
+        const timeText = formatTime(elapsedSeconds);
+        let noteText = "Можно спокойно повторить ошибки и попробовать ещё раз.";
+        if (correctCount === TOTAL_PROBLEMS) {
+          noteText = "Всё решено верно — можно порадовать маленькой вкусняшкой!";
+        } else if (correctCount >= Math.ceil(TOTAL_PROBLEMS * 0.75)) {
+          noteText = "Хороший результат — отличный повод похвалить за старание.";
+        }
+
+        return [
+          "🧮 Математический тренажёр",
+          "• Уровень: " + GRADE_CONFIGS[selectedGrade].label,
+          "• Действия: " + opsText,
+          "• Результат: " + correctCount + " из " + TOTAL_PROBLEMS + " (монет: " + correctCount + ")",
+          "• Время: " + timeText,
+          "• Идея: " + noteText
+        ].join("\n");
+      }
+
+      function sendTelegramReport(correctCount) {
+        if (reportSentForSession) return;
+        reportSentForSession = true;
+
+        if (!isTelegramConfigured() || typeof fetch !== "function") {
+          return;
+        }
+
+        const url = "https://api.telegram.org/bot" + encodeURIComponent(TG_BOT_TOKEN.trim()) + "/sendMessage";
+        const payload = {
+          chat_id: TG_CHAT_ID.trim(),
+          text: buildTelegramMessage(correctCount)
+        };
+
+        try {
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
       function resetGame() {
         stopTimer();
         problems = [];
@@ -773,6 +831,7 @@
         currentStep = 0;
         isChecked = false;
         isAdvancing = false;
+        reportSentForSession = false;
         timerStarted = false;
         elapsedSeconds = 0;
 
@@ -902,6 +961,8 @@
           (correctCount === TOTAL_PROBLEMS
             ? "Отличная работа! Все примеры решены верно."
             : "Проверь примеры, отмеченные красным, и попробуй ещё раз.");
+
+        sendTelegramReport(correctCount);
 
         setTimeout(function () {
           scrollElementIntoViewSmooth(resultBox);
