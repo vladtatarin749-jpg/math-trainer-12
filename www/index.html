@@ -489,6 +489,7 @@
     (function () {
       const TOTAL_PROBLEMS = 12;
       const GIF_DURATION_MS = 3000;
+      const INTRO_AUDIO_DELAY_MS = 800;
       const START_BTN_DELAY_MS = 350;
 
       const GRADE_CONFIGS = {
@@ -510,6 +511,7 @@
       let hasChosenOnIntro = false;
       let gifLoadFailed = false;
       let introAudioPlayed = false;
+      let introAudioTimer = null;
 
       let problems = [];
       let answers = [];
@@ -543,6 +545,13 @@
       const resultTitle = document.getElementById("resultTitle");
       const resultText = document.getElementById("resultText");
 
+      function clearIntroAudioTimer() {
+        if (introAudioTimer) {
+          clearTimeout(introAudioTimer);
+          introAudioTimer = null;
+        }
+      }
+
       function playIntroAudioOnce() {
         if (!introAudio || introAudioPlayed) return;
         try {
@@ -561,11 +570,24 @@
         } catch (e) {}
       }
 
+      function scheduleIntroAudioStart() {
+        clearIntroAudioTimer();
+        if (!introAudio || introAudioPlayed) return;
+
+        introAudioTimer = setTimeout(function () {
+          introAudioTimer = null;
+          if (!introScreen || introScreen.classList.contains("hidden")) return;
+          playIntroAudioOnce();
+        }, INTRO_AUDIO_DELAY_MS);
+      }
+
       function handleIntroTapUnlock() {
         if (!introScreen || introScreen.classList.contains("hidden")) {
+          clearIntroAudioTimer();
           unbindIntroAudioUnlock();
           return;
         }
+        clearIntroAudioTimer();
         playIntroAudioOnce();
       }
 
@@ -582,6 +604,7 @@
       }
 
       function stopIntroAudio() {
+        clearIntroAudioTimer();
         unbindIntroAudioUnlock();
         if (!introAudio) return;
         try {
@@ -650,7 +673,7 @@
 
       function startIntroSequence() {
         bindIntroAudioUnlock();
-        playIntroAudioOnce();
+        scheduleIntroAudioStart();
         setTimeout(function () {
           freezeGifAtCurrentFrame();
           introSettingsStage.classList.add("visible");
