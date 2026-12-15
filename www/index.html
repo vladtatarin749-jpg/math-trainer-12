@@ -63,6 +63,7 @@
       justify-content: center;
       min-height: 160px;
       padding: 8px;
+      cursor: pointer;
     }
 
     .gif-box img,
@@ -429,7 +430,6 @@
 </head>
 <body>
   <div class="app">
-    <!-- Стартовый экран-обложка (только при запуске) -->
     <section class="intro-screen" id="introScreen">
       <h1 class="intro-title">Математический тренажёр</h1>
 
@@ -465,7 +465,6 @@
       </div>
     </section>
 
-    <!-- Экран решения примеров (без выбора класса и действий) -->
     <section class="game-screen" id="gameScreen">
       <div class="header">
         <h1 class="title">Математический тренажёр</h1>
@@ -546,28 +545,24 @@
 
       function playIntroAudioOnce() {
         if (!introAudio || introAudioPlayed) return;
-        introAudio.loop = false;
-        introAudio.volume = 1;
         try {
+          introAudio.loop = false;
+          introAudio.volume = 1;
           const playPromise = introAudio.play();
           if (playPromise && typeof playPromise.then === "function") {
             playPromise.then(function () {
               introAudioPlayed = true;
               unbindIntroAudioUnlock();
-            }).catch(function () {
-              // Автовоспроизведение заблокировано — сработает при первом касании заставки
-            });
+            }).catch(function () {});
           } else {
             introAudioPlayed = true;
             unbindIntroAudioUnlock();
           }
-        } catch (e) {
-          // Игнорируем ошибку до взаимодействия пользователя
-        }
+        } catch (e) {}
       }
 
       function handleIntroTapUnlock() {
-        if (introScreen.classList.contains("hidden")) {
+        if (!introScreen || introScreen.classList.contains("hidden")) {
           unbindIntroAudioUnlock();
           return;
         }
@@ -575,17 +570,15 @@
       }
 
       function bindIntroAudioUnlock() {
-        if (!introScreen) return;
-        introScreen.addEventListener("pointerdown", handleIntroTapUnlock, { passive: true });
-        introScreen.addEventListener("touchstart", handleIntroTapUnlock, { passive: true });
-        introScreen.addEventListener("click", handleIntroTapUnlock, { passive: true });
+        document.addEventListener("pointerdown", handleIntroTapUnlock, true);
+        document.addEventListener("touchstart", handleIntroTapUnlock, true);
+        document.addEventListener("click", handleIntroTapUnlock, true);
       }
 
       function unbindIntroAudioUnlock() {
-        if (!introScreen) return;
-        introScreen.removeEventListener("pointerdown", handleIntroTapUnlock);
-        introScreen.removeEventListener("touchstart", handleIntroTapUnlock);
-        introScreen.removeEventListener("click", handleIntroTapUnlock);
+        document.removeEventListener("pointerdown", handleIntroTapUnlock, true);
+        document.removeEventListener("touchstart", handleIntroTapUnlock, true);
+        document.removeEventListener("click", handleIntroTapUnlock, true);
       }
 
       function stopIntroAudio() {
@@ -619,9 +612,7 @@
           ctx.drawImage(coverGif, 0, 0, w, h);
           gifBox.innerHTML = "";
           gifBox.appendChild(canvas);
-        } catch (e) {
-          // Если холст недоступен — оставляем картинку как есть
-        }
+        } catch (e) {}
       }
 
       function initGradeSelect() {
@@ -754,4 +745,315 @@
         for (let i = 0; i < TOTAL_PROBLEMS; i++) {
           problems.push(generateProblem());
         }
-        answers
+        answers = new Array(TOTAL_PROBLEMS).fill("");
+        lockedSteps = new Array(TOTAL_PROBLEMS).fill(false);
+        currentStep = 0;
+        isChecked = false;
+        isAdvancing = false;
+        timerStarted = false;
+        elapsedSeconds = 0;
+
+        timerBadge.textContent = "00:00";
+        resultBox.classList.remove("visible");
+        render(false);
+        if (gameScreen.classList.contains("active")) {
+          focusCurrentInput(false);
+        }
+      }
+
+      function scrollElementIntoViewSmooth(el) {
+        if (!el) return;
+        try {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (e) {
+          try {
+            el.scrollIntoView();
+          } catch (err) {}
+        }
+      }
+
+      function scrollStepAndActionsIntoView(stepIndex) {
+        const cardEl = document.getElementById("card-" + stepIndex);
+        if (cardEl) {
+          scrollElementIntoViewSmooth(cardEl);
+        }
+        if (stepIndex === TOTAL_PROBLEMS - 1) {
+          setTimeout(function () {
+            const checkBtn = document.getElementById("checkBtn");
+            if (checkBtn) {
+              scrollElementIntoViewSmooth(checkBtn);
+            }
+          }, 180);
+        }
+      }
+
+      function focusCurrentInput(shouldScroll) {
+        setTimeout(function () {
+          const input = document.getElementById("input-" + currentStep);
+          if (shouldScroll) {
+            scrollStepAndActionsIntoView(currentStep);
+          }
+          if (input && !input.disabled) {
+            try {
+              input.focus({ preventScroll: Boolean(shouldScroll) });
+            } catch (e) {
+              try {
+                input.focus();
+              } catch (err) {}
+            }
+          }
+        }, 50);
+      }
+
+      function handleInputChange(index, value) {
+        if (isChecked || isAdvancing || index !== currentStep || lockedSteps[index]) return;
+
+        answers[index] = value;
+
+        if (hasMeaningfulValue(value)) {
+          startTimerIfNeeded();
+        }
+
+        if (index === TOTAL_PROBLEMS - 1) {
+          updateCheckButtonState();
+        }
+      }
+
+      function commitStepIfReady(index) {
+        if (isChecked || isAdvancing || index !== currentStep || lockedSteps[index]) return false;
+
+        const val = answers[index];
+        if (!hasMeaningfulValue(val)) {
+          if (index === TOTAL_PROBLEMS - 1) {
+            updateCheckButtonState();
+          }
+          return false;
+        }
+
+        startTimerIfNeeded();
+
+        if (index < TOTAL_PROBLEMS - 1) {
+          isAdvancing = true;
+          lockedSteps[index] = true;
+          currentStep = index + 1;
+          render(true);
+          isAdvancing = false;
+          focusCurrentInput(true);
+          return true;
+        } else {
+          updateCheckButtonState();
+          scrollStepAndActionsIntoView(index);
+          return true;
+        }
+      }
+
+      function updateCheckButtonState() {
+        const checkBtn = document.getElementById("checkBtn");
+        if (!checkBtn) return;
+        const lastHasValue = hasMeaningfulValue(answers[TOTAL_PROBLEMS - 1]);
+        checkBtn.disabled = !lastHasValue || isChecked;
+      }
+
+      function checkAnswers() {
+        if (isChecked) return;
+        if (!hasMeaningfulValue(answers[TOTAL_PROBLEMS - 1])) return;
+
+        isChecked = true;
+        lockedSteps = new Array(TOTAL_PROBLEMS).fill(true);
+        stopTimer();
+
+        let correctCount = 0;
+        for (let idx = 0; idx < problems.length; idx++) {
+          const userVal = parseNumberValue(answers[idx]);
+          if (userVal === problems[idx].answer) {
+            correctCount += 1;
+          }
+        }
+
+        render(false);
+
+        resultBox.classList.add("visible");
+        resultTitle.textContent = "Результат: " + correctCount + " из " + TOTAL_PROBLEMS + " (" + GRADE_CONFIGS[selectedGrade].label + ")";
+        resultText.textContent =
+          "Заработано монет: " + correctCount + " из 12 · Время: " + formatTime(elapsedSeconds) + ". " +
+          (correctCount === TOTAL_PROBLEMS
+            ? "Отличная работа! Все примеры решены верно."
+            : "Проверь примеры, отмеченные красным, и попробуй ещё раз.");
+
+        setTimeout(function () {
+          scrollElementIntoViewSmooth(resultBox);
+        }, 60);
+      }
+
+      function render(shouldScrollToCurrent) {
+        progressBadge.textContent = isChecked
+          ? "Проверка завершена"
+          : "Пример " + (currentStep + 1) + " из " + TOTAL_PROBLEMS;
+
+        cardsContainer.innerHTML = "";
+
+        for (let i = 0; i <= currentStep; i++) {
+          const p = problems[i];
+          const card = document.createElement("div");
+          card.id = "card-" + i;
+          card.className = "card";
+
+          let statusText = "";
+          if (isChecked) {
+            const userVal = parseNumberValue(answers[i]);
+            const isRight = userVal === p.answer;
+            card.classList.add(isRight ? "correct" : "wrong");
+            statusText = isRight ? "Верно" : "Ошибка";
+          } else if (i < currentStep || lockedSteps[i]) {
+            card.classList.add("locked");
+            statusText = "Зафиксировано";
+          } else {
+            card.classList.add("active");
+            statusText = "Текущий пример";
+          }
+
+          const isDisabled = isChecked || lockedSteps[i] || i !== currentStep;
+          const hintHtml = (!isDisabled && i < TOTAL_PROBLEMS - 1)
+            ? '<div class="step-hint">Нажми Enter или кликни дальше, чтобы перейти к следующему примеру</div>'
+            : "";
+          const expectedHtml = (isChecked && parseNumberValue(answers[i]) !== p.answer)
+            ? '<div class="expected-hint">Правильный ответ: ' + p.answer + "</div>"
+            : "";
+
+          card.innerHTML =
+            '<div class="card-top"><span>Пример ' + (i + 1) + '</span><span>' + statusText + '</span></div>' +
+            '<div class="problem-row">' +
+              '<div class="expression">' +
+                '<span>' + p.a + '</span>' +
+                '<span>' + p.symbol + '</span>' +
+                '<span>' + p.b + '</span>' +
+                '<span>=</span>' +
+              '</div>' +
+              '<input id="input-' + i + '" class="answer-input" type="text" inputmode="numeric" autocomplete="off" placeholder="?" value="' + escapeHtml(answers[i]) + '" ' + (isDisabled ? "disabled" : "") + ' />' +
+            '</div>' +
+            hintHtml +
+            expectedHtml;
+
+          cardsContainer.appendChild(card);
+
+          const inputEl = document.getElementById("input-" + i);
+          if (inputEl && !isDisabled) {
+            inputEl.addEventListener("input", function (e) {
+              handleInputChange(i, e.target.value);
+            });
+            inputEl.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                answers[i] = e.target.value;
+                if (i < TOTAL_PROBLEMS - 1) {
+                  commitStepIfReady(i);
+                } else if (hasMeaningfulValue(answers[i])) {
+                  checkAnswers();
+                }
+              }
+            });
+            inputEl.addEventListener("blur", function (e) {
+              answers[i] = e.target.value;
+              if (i < TOTAL_PROBLEMS - 1) {
+                commitStepIfReady(i);
+              } else {
+                updateCheckButtonState();
+              }
+            });
+          }
+        }
+
+        if (!isChecked && currentStep < TOTAL_PROBLEMS - 1) {
+          const previewCard = document.createElement("div");
+          previewCard.className = "card preview";
+          const previewSymbol = opSymbol(selectedOps[0] || "+");
+          previewCard.innerHTML =
+            '<div class="card-top"><span>Пример ' + (currentStep + 2) + '</span><span>Появится после ввода ответа</span></div>' +
+            '<div class="problem-row">' +
+              '<div class="expression">' +
+                '<span class="slot empty">000</span>' +
+                '<span class="slot empty">' + previewSymbol + '</span>' +
+                '<span class="slot empty">000</span>' +
+                '<span>=</span>' +
+              '</div>' +
+              '<span class="slot empty">000</span>' +
+            '</div>';
+          cardsContainer.appendChild(previewCard);
+        }
+
+        actionsContainer.innerHTML = "";
+
+        if (currentStep === TOTAL_PROBLEMS - 1 && !isChecked) {
+          const checkBtn = document.createElement("button");
+          checkBtn.id = "checkBtn";
+          checkBtn.type = "button";
+          checkBtn.className = "btn btn-check";
+          checkBtn.textContent = "Проверить ответы";
+          checkBtn.disabled = !hasMeaningfulValue(answers[TOTAL_PROBLEMS - 1]);
+          checkBtn.addEventListener("click", checkAnswers);
+          actionsContainer.appendChild(checkBtn);
+        }
+
+        if (isChecked) {
+          const restartBtn = document.createElement("button");
+          restartBtn.type = "button";
+          restartBtn.className = "btn btn-restart";
+          restartBtn.textContent = "Начать заново";
+          restartBtn.addEventListener("click", resetGame);
+          actionsContainer.appendChild(restartBtn);
+        }
+
+        if (shouldScrollToCurrent) {
+          scrollStepAndActionsIntoView(currentStep);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/"/g, "&quot;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function onGradeChanged(newGrade) {
+        selectedGrade = Number(newGrade);
+        selectedOps = GRADE_CONFIGS[selectedGrade].defaultOps.slice();
+        syncIntroSettingsUI();
+        showStartButtonAfterChoice();
+      }
+
+      function onOpToggled(op) {
+        const idx = selectedOps.indexOf(op);
+        if (idx !== -1) {
+          if (selectedOps.length > 1) {
+            selectedOps = selectedOps.filter(function (item) {
+              return item !== op;
+            });
+          }
+        } else {
+          selectedOps.push(op);
+        }
+        syncIntroSettingsUI();
+        showStartButtonAfterChoice();
+      }
+
+      introGradeSelect.addEventListener("change", function (e) {
+        onGradeChanged(e.target.value);
+      });
+
+      introOpsGroup.addEventListener("click", function (e) {
+        const btn = e.target.closest ? e.target.closest(".op-btn") : null;
+        if (btn) onOpToggled(btn.getAttribute("data-op"));
+      });
+
+      startBtn.addEventListener("click", enterGameFromIntro);
+
+      initGradeSelect();
+      syncIntroSettingsUI();
+      resetGame();
+      startIntroSequence();
+    })();
+  </script>
+</body>
+</html>
