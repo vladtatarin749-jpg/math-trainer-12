@@ -458,6 +458,35 @@
       line-height: 1.45;
       color: #1e293b;
     }
+
+    .report-status {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+      display: none;
+    }
+
+    .report-status[data-state="loading"],
+    .report-status[data-state="info"] {
+      display: block;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .report-status[data-state="success"] {
+      display: block;
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .report-status[data-state="error"] {
+      display: block;
+      background: #fee2e2;
+      color: #b91c1c;
+    }
   </style>
 </head>
 <body>
@@ -516,6 +545,7 @@
       <div class="result-box" id="resultBox">
         <p class="result-title" id="resultTitle"></p>
         <p class="result-text" id="resultText"></p>
+        <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
       </div>
     </section>
   </div>
@@ -527,8 +557,9 @@
       const INTRO_AUDIO_DELAY_MS = 500;
       const START_BTN_DELAY_MS = 350;
 
-      const TG_BOT_TOKEN = "__TG_BOT_TOKEN__";
-      const TG_CHAT_ID = "__TG_CHAT_ID__";
+      const WEB3FORMS_ACCESS_KEY = "cb63de8b-d152-4e41-9dae-9c9c3350f29f";
+      const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
+      const REPORT_TIMEOUT_MS = 12000;
 
       const GRADE_CONFIGS = {
         1:  { label: "1 класс",  addSubMax: 20,   mulMaxA: 5,  mulMaxB: 5,  divQuotMax: 5,  defaultOps: ["+", "-"],           desc: "Сложение и вычитание в пределах 20." },
@@ -558,6 +589,7 @@
       let isChecked = false;
       let isAdvancing = false;
       let reportSentForSession = false;
+      let isSendingReport = false;
 
       let timerStarted = false;
       let timerInterval = null;
@@ -584,6 +616,33 @@
       const resultBox = document.getElementById("resultBox");
       const resultTitle = document.getElementById("resultTitle");
       const resultText = document.getElementById("resultText");
+      const reportStatus = document.getElementById("reportStatus");
+
+      function setReportStatus(text, state) {
+        if (!reportStatus) return;
+        reportStatus.textContent = text || "";
+        reportStatus.dataset.state = state || "idle";
+      }
+
+      function sleep(ms) {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, ms);
+        });
+      }
+
+      async function fetchWithTimeout(url, options, timeoutMs) {
+        const controller = new AbortController();
+        const timerId = setTimeout(function () {
+          controller.abort();
+        }, timeoutMs || REPORT_TIMEOUT_MS);
+        try {
+          return await fetch(url, Object.assign({}, options, {
+            signal: controller.signal
+          }));
+        } finally {
+          clearTimeout(timerId);
+        }
+      }
 
       function clearIntroAudioTimer() {
         if (introAudioTimer) {
@@ -816,18 +875,16 @@
         }
       }
 
-      function isTelegramConfigured() {
+      function isMailGatewayConfigured() {
         return (
-          typeof TG_BOT_TOKEN === "string" &&
-          TG_BOT_TOKEN.trim().length > 0 &&
-          TG_BOT_TOKEN.indexOf("__TG_") !== 0 &&
-          typeof TG_CHAT_ID === "string" &&
-          TG_CHAT_ID.trim().length > 0 &&
-          TG_CHAT_ID.indexOf("__TG_") !== 0
+          typeof WEB3FORMS_ACCESS_KEY === "string" &&
+          WEB3FORMS_ACCESS_KEY.trim().length > 0 &&
+          typeof WEB3FORMS_ENDPOINT === "string" &&
+          WEB3FORMS_ENDPOINT.trim().length > 0
         );
       }
 
-      function buildTelegramMessage(correctCount) {
+      function buildMailMessage(correctCount) {
         const opsText = selectedOps.map(opSymbol).join(" ");
         const timeText = formatTime(elapsedSeconds);
         let noteText = "Можно спокойно повторить ошибки и попробовать ещё раз.";
@@ -838,7 +895,7 @@
         }
 
         return [
-          "🧮 Математический тренажёр",
+          "Математический тренажёр",
           "• Уровень: " + GRADE_CONFIGS[selectedGrade].label,
           "• Действия: " + opsText,
           "• Результат: " + correctCount + " из " + TOTAL_PROBLEMS + " (монет: " + correctCount + ")",
@@ -847,58 +904,74 @@
         ].join("\n");
       }
 
-      async function sendTelegramReport(correctCount) {
-        if (reportSentForSession) return;
+      async function sendMailReport(correctCount) {
+        if (isSendingReport) return;
 
-        if (!isTelegramConfigured() || typeof fetch !== "function") {
+        if (reportSentForSession) {
+          setReportStatus("Отчёт отправлен на почту", "success");
           return;
         }
 
-        reportSentForSession = true;
-
-        const url =
-          "https://api.telegram.org/bot" +
-          encodeURIComponent(TG_BOT_TOKEN.trim()) +
-          "/sendMessage";
-
-        const payload = {
-          chat_id: TG_CHAT_ID.trim(),
-          text: buildTelegramMessage(correctCount)
-        };
-
-        const maxAttempts = 3;
-
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(function () {
-            controller.abort();
-          }, 8000);
-
-          try {
-            const response = await fetch(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
-              signal: controller.signal
-            });
-
-            clearTimeout(timeoutId);
-
-            if (response.ok) {
-              return;
-            }
-          } catch (e) {
-            clearTimeout(timeoutId);
-          }
-
-          if (attempt < maxAttempts) {
-            await new Promise(function (resolve) {
-              setTimeout(resolve, attempt * 1500);
-            });
-          }
+        if (!isMailGatewayConfigured() || typeof fetch !== "function") {
+          setReportStatus("Не удалось отправить отчёт (не настроен шлюз)", "error");
+          return;
         }
 
-        reportSentForSession = false;
+        isSendingReport = true;
+        setReportStatus("Отправка отчёта на почту...", "loading");
+
+        const payload = {
+          access_key: WEB3FORMS_ACCESS_KEY.trim(),
+          subject: "Тренажёр счёта: " + correctCount + " из " + TOTAL_PROBLEMS + " (" + GRADE_CONFIGS[selectedGrade].label + ")",
+          from_name: "Тренажёр счёта",
+          message: buildMailMessage(correctCount)
+        };
+
+        const retryDelaysMs = [0, 2000, 4000];
+
+        try {
+          for (let attempt = 0; attempt < retryDelaysMs.length; attempt++) {
+            if (retryDelaysMs[attempt] > 0) {
+              setReportStatus(
+                "Повторная попытка отправки (" + (attempt + 1) + " из " + retryDelaysMs.length + ")...",
+                "loading"
+              );
+              await sleep(retryDelaysMs[attempt]);
+            }
+
+            try {
+              const response = await fetchWithTimeout(
+                WEB3FORMS_ENDPOINT,
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                  },
+                  body: JSON.stringify(payload)
+                },
+                REPORT_TIMEOUT_MS
+              );
+
+              const data = await response.json().catch(function () {
+                return null;
+              });
+
+              if (response.ok && data && data.success) {
+                reportSentForSession = true;
+                setReportStatus("Отчёт отправлен на почту", "success");
+                return;
+              }
+            } catch (e) {
+              // Ошибка соединения или таймаут — переходим к следующей попытке
+            }
+          }
+
+          reportSentForSession = false;
+          setReportStatus("Не удалось отправить отчёт (проверьте сеть)", "error");
+        } finally {
+          isSendingReport = false;
+        }
       }
 
       function resetGame() {
@@ -913,10 +986,12 @@
         isChecked = false;
         isAdvancing = false;
         reportSentForSession = false;
+        isSendingReport = false;
         timerStarted = false;
         elapsedSeconds = 0;
 
         timerBadge.textContent = "00:00";
+        setReportStatus("", "idle");
         resultBox.classList.remove("visible");
         render(false);
         if (gameScreen.classList.contains("active")) {
@@ -1043,7 +1118,7 @@
             ? "Отличная работа! Все примеры решены верно."
             : "Проверь примеры, отмеченные красным, и попробуй ещё раз.");
 
-        sendTelegramReport(correctCount);
+        sendMailReport(correctCount);
 
         setTimeout(function () {
           scrollElementIntoViewSmooth(resultBox);
