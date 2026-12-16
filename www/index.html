@@ -130,6 +130,38 @@
       flex-wrap: wrap;
     }
 
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .home-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      flex-shrink: 0;
+    }
+
+    .home-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .home-btn:active {
+      transform: scale(0.96);
+    }
+
     .title {
       font-size: 20px;
       font-weight: 700;
@@ -467,7 +499,10 @@
 
     <section class="game-screen" id="gameScreen">
       <div class="header">
-        <h1 class="title">Математический тренажёр</h1>
+        <div class="header-left">
+          <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
+          <h1 class="title">Математический тренажёр</h1>
+        </div>
         <div class="stats">
           <div class="badge" id="progressBadge">Пример 1 из 12</div>
           <div class="timer-badge" id="timerBadge">00:00</div>
@@ -536,6 +571,7 @@
       const startBtnStage = document.getElementById("startBtnStage");
       const startBtn = document.getElementById("startBtn");
       const gameScreen = document.getElementById("gameScreen");
+      const homeBtn = document.getElementById("homeBtn");
 
       const introGradeSelect = document.getElementById("introGradeSelect");
       const introOpsGroup = document.getElementById("introOpsGroup");
@@ -692,6 +728,20 @@
         resetGame();
       }
 
+      function returnToIntroMenu() {
+        resetGame();
+        gameScreen.classList.remove("active");
+        introScreen.classList.remove("hidden");
+        introSettingsStage.classList.add("visible");
+        startBtnStage.classList.add("visible");
+        syncIntroSettingsUI();
+        try {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (e) {
+          window.scrollTo(0, 0);
+        }
+      }
+
       function opSymbol(op) {
         if (op === "+") return "+";
         if (op === "-") return "−";
@@ -797,27 +847,58 @@
         ].join("\n");
       }
 
-      function sendTelegramReport(correctCount) {
+      async function sendTelegramReport(correctCount) {
         if (reportSentForSession) return;
-        reportSentForSession = true;
 
         if (!isTelegramConfigured() || typeof fetch !== "function") {
           return;
         }
 
-        const url = "https://api.telegram.org/bot" + encodeURIComponent(TG_BOT_TOKEN.trim()) + "/sendMessage";
+        reportSentForSession = true;
+
+        const url =
+          "https://api.telegram.org/bot" +
+          encodeURIComponent(TG_BOT_TOKEN.trim()) +
+          "/sendMessage";
+
         const payload = {
           chat_id: TG_CHAT_ID.trim(),
           text: buildTelegramMessage(correctCount)
         };
 
-        try {
-          fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          }).catch(function () {});
-        } catch (e) {}
+        const maxAttempts = 3;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(function () {
+            controller.abort();
+          }, 8000);
+
+          try {
+            const response = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+              signal: controller.signal
+            });
+
+            clearTimeout(timeoutId);
+
+            if (response.ok) {
+              return;
+            }
+          } catch (e) {
+            clearTimeout(timeoutId);
+          }
+
+          if (attempt < maxAttempts) {
+            await new Promise(function (resolve) {
+              setTimeout(resolve, attempt * 1500);
+            });
+          }
+        }
+
+        reportSentForSession = false;
       }
 
       function resetGame() {
@@ -1132,6 +1213,7 @@
       });
 
       startBtn.addEventListener("click", enterGameFromIntro);
+      homeBtn.addEventListener("click", returnToIntroMenu);
 
       initGradeSelect();
       syncIntroSettingsUI();
