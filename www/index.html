@@ -281,10 +281,6 @@
       flex-wrap: wrap;
     }
 
-    .ops-row.disabled-ops {
-      opacity: 0.55;
-    }
-
     .op-btn {
       min-width: 44px;
       height: 36px;
@@ -303,10 +299,6 @@
       background: #2563eb;
       border-color: #2563eb;
       color: #ffffff;
-    }
-
-    .op-btn:disabled {
-      cursor: not-allowed;
     }
 
     .grade-desc {
@@ -744,7 +736,6 @@
 
       const introGradeSelect = document.getElementById("introGradeSelect");
       const introBlocksGroup = document.getElementById("introBlocksGroup");
-      const introOpsRow = document.getElementById("introOpsRow");
       const introOpsGroup = document.getElementById("introOpsGroup");
       const introGradeDesc = document.getElementById("introGradeDesc");
 
@@ -900,12 +891,9 @@
           }
         });
 
-        const isProblemsBlock = selectedBlock === "problems";
-        introOpsRow.classList.toggle("disabled-ops", !isProblemsBlock);
-
         const opButtons = introOpsGroup.querySelectorAll(".op-btn");
         opButtons.forEach(function (btn) {
-          btn.disabled = !isProblemsBlock;
+          btn.disabled = false;
           if (selectedOps.indexOf(btn.getAttribute("data-op")) !== -1) {
             btn.classList.add("active");
           } else {
@@ -917,9 +905,9 @@
         if (selectedBlock === "problems") {
           introGradeDesc.textContent = baseDesc;
         } else if (selectedBlock === "compare") {
-          introGradeDesc.textContent = "Расстановка знаков <, >, = в примерах и выражениях по программе класса (" + baseDesc.toLowerCase() + ")";
+          introGradeDesc.textContent = "Расстановка знаков <, >, = с учётом выбранных действий и уровня (" + baseDesc.toLowerCase() + ")";
         } else {
-          introGradeDesc.textContent = "Поиск неизвестного X с целым ответом по программе класса (" + baseDesc.toLowerCase() + ")";
+          introGradeDesc.textContent = "Поиск неизвестного X с учётом выбранных действий и уровня (" + baseDesc.toLowerCase() + ")";
         }
       }
 
@@ -977,6 +965,10 @@
         return Math.floor(Math.random() * (high - low + 1)) + low;
       }
 
+      function getActiveOps() {
+        return selectedOps.length > 0 ? selectedOps : ["+"];
+      }
+
       function getGradeScale(grade) {
         if (grade === 1) return { numMax: 18, exprMax: 20, factorMax: 5, coeffMax: 2 };
         if (grade === 2) return { numMax: 90, exprMax: 100, factorMax: 6, coeffMax: 3 };
@@ -989,7 +981,7 @@
 
       function generateArithmeticProblem() {
         const cfg = GRADE_CONFIGS[selectedGrade];
-        const ops = selectedOps.length > 0 ? selectedOps : ["+"];
+        const ops = getActiveOps();
         const op = ops[randomInt(0, ops.length - 1)];
 
         if (op === "+") {
@@ -1032,30 +1024,29 @@
         };
       }
 
-      function buildSimpleSide(grade, allowMulDiv) {
+      function buildSideWithOps(grade, ops, allowLiteral) {
         const scale = getGradeScale(grade);
-        const canMulDiv = allowMulDiv && grade >= 3;
-        const kindRoll = randomInt(1, canMulDiv ? 4 : 3);
+        const op = ops[randomInt(0, ops.length - 1)];
 
-        if (kindRoll === 1) {
+        if (allowLiteral && randomInt(1, 4) === 1) {
           const val = randomInt(1, scale.numMax);
           return { text: String(val), value: val };
         }
 
-        if (kindRoll === 2) {
+        if (op === "+") {
           const half = Math.max(2, Math.floor(scale.exprMax / 2));
           const a = randomInt(1, half);
           const b = randomInt(1, Math.max(1, scale.exprMax - a));
           return { text: a + " + " + b, value: a + b };
         }
 
-        if (kindRoll === 3) {
+        if (op === "-") {
           const a = randomInt(2, scale.exprMax);
           const b = randomInt(1, a);
           return { text: a + " − " + b, value: a - b };
         }
 
-        if (randomInt(0, 1) === 0) {
+        if (op === "*") {
           const a = randomInt(2, scale.factorMax);
           const b = randomInt(2, scale.factorMax);
           return { text: a + " × " + b, value: a * b };
@@ -1067,13 +1058,13 @@
       }
 
       function generateCompareProblem(index) {
+        const ops = getActiveOps();
         const forceEqual = (index % 4 === 3);
-        const allowMulDiv = selectedGrade >= 3;
         const twoSidedExpressions = selectedGrade >= 2 && (index % 2 === 1 || selectedGrade >= 4);
 
-        let leftSide = buildSimpleSide(selectedGrade, allowMulDiv);
+        let leftSide = buildSideWithOps(selectedGrade, ops, true);
         let rightSide = twoSidedExpressions
-          ? buildSimpleSide(selectedGrade, allowMulDiv)
+          ? buildSideWithOps(selectedGrade, ops, true)
           : (function () {
               const scale = getGradeScale(selectedGrade);
               const val = randomInt(1, scale.exprMax);
@@ -1085,16 +1076,13 @@
             rightSide = { text: String(leftSide.value), value: leftSide.value };
           } else {
             const targetVal = leftSide.value;
-            if (allowMulDiv && targetVal >= 4 && randomInt(0, 1) === 0) {
-              const d = randomInt(2, Math.min(12, targetVal));
-              if (targetVal % d === 0) {
-                rightSide = { text: targetVal + " ÷ 1", value: targetVal };
-              } else {
-                const a = Math.floor(targetVal / 2);
-                const b = targetVal - a;
-                rightSide = { text: a + " + " + b, value: targetVal };
+            if (ops.indexOf("*") !== -1 && targetVal >= 4 && targetVal <= scaleFactorLimit(selectedGrade)) {
+              const pair = findFactorPair(targetVal, getGradeScale(selectedGrade).factorMax);
+              if (pair) {
+                rightSide = { text: pair[0] + " × " + pair[1], value: targetVal };
               }
-            } else {
+            }
+            if (rightSide.value !== targetVal) {
               const a = Math.max(1, Math.floor(targetVal / 2));
               const b = Math.max(1, targetVal - a);
               rightSide = { text: a + " + " + b, value: a + b };
@@ -1114,34 +1102,55 @@
         };
       }
 
+      function scaleFactorLimit(grade) {
+        const maxF = getGradeScale(grade).factorMax;
+        return maxF * maxF;
+      }
+
+      function findFactorPair(target, maxFactor) {
+        const limit = Math.min(maxFactor, Math.floor(Math.sqrt(target)));
+        for (let d = 2; d <= limit; d++) {
+          if (target % d === 0) {
+            const q = target / d;
+            if (q <= maxFactor) {
+              return [d, q];
+            }
+          }
+        }
+        return null;
+      }
+
       function generateEquationProblem(index) {
         const scale = getGradeScale(selectedGrade);
+        const ops = getActiveOps();
+        const op = ops[randomInt(0, ops.length - 1)];
 
-        if (selectedGrade >= 5 && index % 2 === 1) {
+        if (selectedGrade >= 5 && index % 2 === 1 && (op === "+" || op === "-" || op === "*")) {
           const x = randomInt(2, Math.min(50, scale.factorMax * 2));
           const k = randomInt(2, scale.coeffMax);
           const b = randomInt(1, Math.max(5, Math.floor(scale.exprMax / 4)));
+          const total = k * x + b;
 
-          if (index % 4 === 1) {
-            const total = k * x + b;
+          if (op === "+") {
             return {
               type: "equations",
               eqText: k + "x + " + b + " = " + total,
               answer: x
             };
-          } else {
-            const total = k * x + b;
+          }
+          if (op === "-") {
             return {
               type: "equations",
               eqText: total + " − " + k + "x = " + b,
               answer: x
             };
           }
+          return {
+            type: "equations",
+            eqText: k + "x + " + b + " = " + total,
+            answer: x
+          };
         }
-
-        const allowMulDiv = selectedGrade >= 3;
-        const pool = allowMulDiv ? ["+", "-", "*", "/"] : ["+", "-"];
-        const op = pool[randomInt(0, pool.length - 1)];
 
         if (op === "+") {
           const x = randomInt(1, Math.max(5, Math.floor(scale.exprMax / 2)));
@@ -1237,9 +1246,7 @@
 
       function buildMailMessage(correctCount) {
         const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
-        const opsInfo = selectedBlock === "problems"
-          ? selectedOps.map(opSymbol).join(" ")
-          : "по программе класса";
+        const opsInfo = getActiveOps().map(opSymbol).join(" ");
         const timeText = formatTime(elapsedSeconds);
         let noteText = "Можно спокойно повторить ошибки и попробовать ещё раз.";
         if (correctCount === TOTAL_PROBLEMS) {
@@ -1347,7 +1354,8 @@
         elapsedSeconds = 0;
 
         const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
-        modeSubtitle.textContent = "Блок: " + blockName + " · " + GRADE_CONFIGS[selectedGrade].label;
+        const opsInfo = getActiveOps().map(opSymbol).join(" ");
+        modeSubtitle.textContent = "Блок: " + blockName + " · " + GRADE_CONFIGS[selectedGrade].label + " · Действия: " + opsInfo;
         timerBadge.textContent = "00:00";
         setReportStatus("", "idle");
         resultBox.classList.remove("visible");
@@ -1584,17 +1592,11 @@
               '<div class="problem-row">' +
                 '<div class="expression">' +
                   '<span>' + escapeHtml(p.eqText) + '</span>' +
-                  '<span>· x =</span>' +
                 '</div>' +
                 '<input id="input-' + i + '" class="answer-input" type="text" inputmode="numeric" autocomplete="off" placeholder="x = ?" value="' + escapeHtml(answers[i]) + '" ' + (isDisabled ? "disabled" : "") + ' />' +
               '</div>' +
               hintHtml +
               expectedHtml;
-
-            const exprSpan = card.querySelector(".expression");
-            if (exprSpan) {
-              exprSpan.innerHTML = '<span>' + escapeHtml(p.eqText) + '</span>';
-            }
 
             cardsContainer.appendChild(card);
           } else {
@@ -1642,7 +1644,7 @@
         if (!isChecked && currentStep < TOTAL_PROBLEMS - 1) {
           const previewCard = document.createElement("div");
           previewCard.className = "card preview";
-          const previewSymbol = opSymbol(selectedOps[0] || "+");
+          const previewSymbol = opSymbol(getActiveOps()[0]);
           previewCard.innerHTML =
             '<div class="card-top"><span>Задание ' + (currentStep + 2) + '</span><span>Появится после ввода ответа</span></div>' +
             '<div class="problem-row">' +
@@ -1707,7 +1709,6 @@
       }
 
       function onOpToggled(op) {
-        if (selectedBlock !== "problems") return;
         const idx = selectedOps.indexOf(op);
         if (idx !== -1) {
           if (selectedOps.length > 1) {
