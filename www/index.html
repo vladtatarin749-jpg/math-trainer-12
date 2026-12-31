@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Тренажёр счёта — 1–11 классы</title>
   <style>
     * {
@@ -123,7 +123,7 @@
     .game-screen {
       display: none;
       min-height: 75vh;
-      padding-bottom: 140px;
+      padding-bottom: 48px;
       position: relative;
       z-index: 3;
     }
@@ -364,27 +364,14 @@
       gap: 12px;
     }
 
-    @keyframes cardEnter {
-      from {
-        opacity: 0.25;
-        transform: translateY(6px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
     .card {
       border: 2px solid #e2e8f0;
       border-radius: 16px;
       padding: 14px 16px;
       background: rgba(255, 255, 255, 0.94);
+      scroll-margin-top: 24px;
+      scroll-margin-bottom: 140px;
       transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
-    }
-
-    .card.card-enter {
-      animation: cardEnter 0.22s ease-out;
     }
 
     .card.active {
@@ -566,6 +553,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      scroll-margin-bottom: 120px;
     }
 
     .btn {
@@ -625,6 +613,7 @@
       background: rgba(239, 246, 255, 0.96);
       border: 1px solid #bfdbfe;
       display: none;
+      scroll-margin-bottom: 120px;
     }
 
     .result-box.visible {
@@ -1063,7 +1052,6 @@
       let answers = [];
       let lockedSteps = [];
       let currentStep = 0;
-      let animateNextCardIndex = null;
       let isChecked = false;
       let isAdvancing = false;
       let isSendingReport = false;
@@ -1144,8 +1132,7 @@
           bgRevealTimer = null;
           if (gameScreen && gameScreen.classList.contains("active")) {
             gameContentReveal.classList.add("visible");
-            focusInputQuietly(currentStep);
-            gentlyBringCardIntoViewIfNeeded(currentStep);
+            focusCurrentInput(false);
           }
         }, BG_REVEAL_DELAY_MS);
       }
@@ -1954,7 +1941,6 @@
         answers = new Array(TOTAL_PROBLEMS).fill("");
         lockedSteps = new Array(TOTAL_PROBLEMS).fill(false);
         currentStep = 0;
-        animateNextCardIndex = null;
         isChecked = false;
         isAdvancing = false;
         isSendingReport = false;
@@ -1970,76 +1956,39 @@
         penaltyNote.classList.remove("visible");
         penaltyNote.textContent = "";
         resultBox.classList.remove("visible");
-        render();
+        render(false);
         if (gameScreen.classList.contains("active")) {
           triggerBgThenTasksReveal(Boolean(opts.immediateReveal));
           if (opts.immediateReveal) {
-            focusInputQuietly(currentStep);
-            gentlyBringCardIntoViewIfNeeded(currentStep);
+            focusCurrentInput(false);
           }
         }
       }
 
-      function focusInputQuietly(stepIndex) {
-        const input = document.getElementById("input-" + stepIndex);
-        if (!input || input.disabled) return;
+      function scrollStepIntoViewGentle(stepIndex) {
+        const cardEl = document.getElementById("card-" + stepIndex);
+        if (!cardEl || typeof cardEl.scrollIntoView !== "function") return;
         try {
-          input.focus({ preventScroll: true });
+          cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } catch (e) {
           try {
-            const x = window.scrollX;
-            const y = window.scrollY;
-            input.focus();
-            window.scrollTo(x, y);
+            cardEl.scrollIntoView();
           } catch (err) {}
         }
       }
 
-      function getVisibleViewportBounds() {
-        const vv = window.visualViewport;
-        if (vv && typeof vv.height === "number") {
-          const top = vv.offsetTop || 0;
-          return {
-            top: top,
-            bottom: top + vv.height
-          };
-        }
-        return {
-          top: 0,
-          bottom: window.innerHeight || document.documentElement.clientHeight || 0
-        };
-      }
-
-      function gentlyBringCardIntoViewIfNeeded(stepIndex) {
-        if (isChecked || !gameScreen || !gameScreen.classList.contains("active")) return;
-        const cardEl = document.getElementById("card-" + stepIndex);
-        if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
-
-        const rect = cardEl.getBoundingClientRect();
-        const bounds = getVisibleViewportBounds();
-        const topMargin = 16;
-        const bottomMargin = 24;
-
-        let deltaY = 0;
-
-        // Если карточка ушла за нижний край над клавиатурой — поднимаем её вверх
-        if (rect.bottom > bounds.bottom - bottomMargin) {
-          deltaY = rect.bottom - (bounds.bottom - bottomMargin);
-        }
-
-        // Если верх карточки скрыт сверху (например, после открытия клавиатуры) — опускаем вниз
-        if (rect.top + deltaY < bounds.top + topMargin) {
-          deltaY = rect.top - (bounds.top + topMargin);
-        }
-
-        deltaY = Math.round(deltaY);
-        if (deltaY !== 0) {
-          try {
-            window.scrollBy({ top: deltaY, left: 0, behavior: "smooth" });
-          } catch (e) {
-            window.scrollBy(0, deltaY);
+      function focusCurrentInput(shouldScroll) {
+        setTimeout(function () {
+          const input = document.getElementById("input-" + currentStep);
+          if (shouldScroll) {
+            scrollStepIntoViewGentle(currentStep);
           }
-        }
+          if (input && !input.disabled) {
+            try {
+              input.focus();
+            } catch (err) {}
+          }
+        }, 40);
       }
 
       function handleInputChange(index, value) {
@@ -2056,23 +2005,6 @@
         }
       }
 
-      function advanceToStep(nextIndex) {
-        isAdvancing = true;
-        lockedSteps[nextIndex - 1] = true;
-        currentStep = nextIndex;
-        animateNextCardIndex = nextIndex;
-        render();
-        animateNextCardIndex = null;
-        isAdvancing = false;
-
-        focusInputQuietly(nextIndex);
-        requestAnimationFrame(function () {
-          setTimeout(function () {
-            gentlyBringCardIntoViewIfNeeded(nextIndex);
-          }, 90);
-        });
-      }
-
       function commitStepIfReady(index) {
         if (isChecked || isAdvancing || index !== currentStep || lockedSteps[index]) return false;
 
@@ -2087,11 +2019,16 @@
         startTimerIfNeeded();
 
         if (index < TOTAL_PROBLEMS - 1) {
-          advanceToStep(index + 1);
+          isAdvancing = true;
+          lockedSteps[index] = true;
+          currentStep = index + 1;
+          render(false);
+          isAdvancing = false;
+          focusCurrentInput(true);
           return true;
         } else {
           updateCheckButtonState();
-          gentlyBringCardIntoViewIfNeeded(index);
+          scrollStepIntoViewGentle(index);
           return true;
         }
       }
@@ -2102,11 +2039,16 @@
         startTimerIfNeeded();
 
         if (index < TOTAL_PROBLEMS - 1) {
-          advanceToStep(index + 1);
+          isAdvancing = true;
+          lockedSteps[index] = true;
+          currentStep = index + 1;
+          render(false);
+          isAdvancing = false;
+          focusCurrentInput(true);
         } else {
-          render();
+          render(false);
           updateCheckButtonState();
-          gentlyBringCardIntoViewIfNeeded(index);
+          scrollStepIntoViewGentle(index);
         }
       }
 
@@ -2141,7 +2083,7 @@
         }
 
         const coinCalc = calculateCoinsForAttempt(correctCount, TOTAL_PROBLEMS);
-        render();
+        render(false);
 
         const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
         const newRecord = {
@@ -2187,7 +2129,7 @@
         sendSessionReport(newRecord.id);
       }
 
-      function render() {
+      function render(shouldScrollToCurrent) {
         progressBadge.textContent = isChecked
           ? "Проверка завершена"
           : "Задание " + (currentStep + 1) + " из " + TOTAL_PROBLEMS;
@@ -2199,9 +2141,6 @@
           const card = document.createElement("div");
           card.id = "card-" + i;
           card.className = "card";
-          if (animateNextCardIndex === i) {
-            card.classList.add("card-enter");
-          }
 
           const isRight = isAnswerCorrect(p, answers[i]);
           let statusText = "";
@@ -2354,6 +2293,10 @@
           });
           actionsContainer.appendChild(restartBtn);
         }
+
+        if (shouldScrollToCurrent) {
+          scrollStepIntoViewGentle(currentStep);
+        }
       }
 
       function escapeHtml(str) {
@@ -2391,17 +2334,6 @@
         }
         syncIntroSettingsUI();
         showStartButtonAfterChoice();
-      }
-
-      if (window.visualViewport) {
-        let viewportAdjustTimer = null;
-        window.visualViewport.addEventListener("resize", function () {
-          if (viewportAdjustTimer) clearTimeout(viewportAdjustTimer);
-          viewportAdjustTimer = setTimeout(function () {
-            viewportAdjustTimer = null;
-            gentlyBringCardIntoViewIfNeeded(currentStep);
-          }, 80);
-        });
       }
 
       introGradeSelect.addEventListener("change", function (e) {
