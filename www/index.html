@@ -10,6 +10,10 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
       margin: 0;
       padding: 16px;
@@ -370,8 +374,8 @@
       border-radius: 16px;
       padding: 14px 16px;
       background: rgba(255, 255, 255, 0.94);
-      scroll-margin-top: 20px;
-      scroll-margin-bottom: 120px;
+      scroll-margin-top: 16px;
+      scroll-margin-bottom: 180px;
       transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
@@ -1356,7 +1360,7 @@
         gameScreen.classList.add("active");
         if (gameBgLayer) gameBgLayer.classList.add("active");
         try {
-          window.scrollTo(0, 0);
+          window.scrollTo({ top: 0, left: 0, behavior: "auto" });
         } catch (e) {}
         resetGame({ immediateReveal: false });
         renderReportsUI();
@@ -1374,7 +1378,7 @@
         startBtnStage.classList.add("visible");
         syncIntroSettingsUI();
         try {
-          window.scrollTo(0, 0);
+          window.scrollTo({ top: 0, left: 0, behavior: "auto" });
         } catch (e) {}
       }
 
@@ -1982,27 +1986,28 @@
         }
       }
 
-      function scrollCardIntoViewClean(stepIndex) {
+      // Направленный скроллинг только к новому заданию без обратных прыжков
+      function scrollForwardToStep(stepIndex) {
         const cardEl = document.getElementById("card-" + stepIndex);
         if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
 
         try {
           const rect = cardEl.getBoundingClientRect();
           const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-          const topMargin = 20;
-          const bottomMargin = 160;
+          const safeBottom = Math.max(240, Math.round(vh * 0.42));
+          const targetTop = 16;
 
-          if (rect.top < topMargin) {
+          if (rect.top < targetTop) {
             window.scrollBy({
-              top: Math.round(rect.top - topMargin),
+              top: Math.round(rect.top - targetTop),
               left: 0,
-              behavior: "auto"
+              behavior: "smooth"
             });
-          } else if (rect.bottom > vh - bottomMargin) {
+          } else if (rect.bottom > vh - safeBottom) {
             window.scrollBy({
-              top: Math.round(rect.bottom - (vh - bottomMargin)),
+              top: Math.round(rect.bottom - (vh - safeBottom)),
               left: 0,
-              behavior: "auto"
+              behavior: "smooth"
             });
           }
         } catch (e) {}
@@ -2017,7 +2022,7 @@
         focusTimer = setTimeout(function () {
           focusTimer = null;
           if (shouldScroll) {
-            scrollCardIntoViewClean(currentStep);
+            scrollForwardToStep(currentStep);
           }
           const input = document.getElementById("input-" + currentStep);
           if (input && !input.disabled) {
@@ -2029,7 +2034,7 @@
               } catch (err) {}
             }
           }
-        }, 60);
+        }, 50);
       }
 
       function handleInputChange(index, value) {
@@ -2074,7 +2079,7 @@
           return true;
         } else {
           updateCheckButtonState();
-          scrollCardIntoViewClean(index);
+          scrollForwardToStep(index);
           return true;
         }
       }
@@ -2098,7 +2103,7 @@
         } else {
           render();
           updateCheckButtonState();
-          scrollCardIntoViewClean(index);
+          scrollForwardToStep(index);
         }
       }
 
