@@ -29,7 +29,13 @@
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
       align-self: flex-start;
       position: relative;
+      z-index: 2;
       overflow: hidden;
+    }
+
+    .app.game-mode {
+      background: transparent;
+      box-shadow: none;
     }
 
     /* Экран-обложка */
@@ -41,7 +47,7 @@
       gap: 16px;
       padding: 8px 0 4px;
       position: relative;
-      z-index: 2;
+      z-index: 3;
     }
 
     .intro-screen.hidden {
@@ -119,7 +125,7 @@
       min-height: 75vh;
       padding-bottom: 48px;
       position: relative;
-      z-index: 2;
+      z-index: 3;
     }
 
     .game-screen.active {
@@ -131,12 +137,12 @@
       position: fixed;
       inset: 0;
       background-image:
-        linear-gradient(rgba(243, 246, 251, 0.72), rgba(243, 246, 251, 0.82)),
+        linear-gradient(rgba(15, 23, 42, 0.16), rgba(15, 23, 42, 0.24)),
         url("bg.jpg");
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
-      z-index: 0;
+      z-index: 1;
       pointer-events: none;
     }
 
@@ -165,7 +171,7 @@
       margin-bottom: 14px;
       padding: 12px 14px;
       border-radius: 16px;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       border: 1px solid #e2e8f0;
       flex-wrap: wrap;
     }
@@ -215,7 +221,7 @@
       margin-bottom: 14px;
       padding: 8px 12px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.92);
       border: 1px solid #e2e8f0;
     }
 
@@ -861,7 +867,7 @@
 <body>
   <div class="game-bg-layer" id="gameBgLayer" aria-hidden="true"></div>
 
-  <div class="app">
+  <div class="app" id="appContainer">
     <section class="intro-screen" id="introScreen">
       <h1 class="intro-title">Математический тренажёр</h1>
 
@@ -1006,7 +1012,7 @@
       const GIF_DURATION_MS = 3000;
       const INTRO_AUDIO_DELAY_MS = 500;
       const START_BTN_DELAY_MS = 350;
-      const BG_REVEAL_DELAY_MS = 1000;
+      const BG_REVEAL_DELAY_MS = 700;
 
       const STORAGE_KEY = "mark_math_trainer_reports_v1";
       const WEB3FORMS_ACCESS_KEY = "cb63de8b-d152-4e41-9dae-9c9c3350f29f";
@@ -1061,6 +1067,7 @@
       let filterDateFrom = "";
       let filterDateTo = "";
 
+      const appContainer = document.getElementById("appContainer");
       const gameBgLayer = document.getElementById("gameBgLayer");
       const gameContentReveal = document.getElementById("gameContentReveal");
       const introScreen = document.getElementById("introScreen");
@@ -1331,6 +1338,7 @@
       function enterGameFromIntro() {
         stopIntroAudio();
         introScreen.classList.add("hidden");
+        if (appContainer) appContainer.classList.add("game-mode");
         gameScreen.classList.add("active");
         if (gameBgLayer) gameBgLayer.classList.add("active");
         resetGame({ immediateReveal: false });
@@ -1341,6 +1349,7 @@
         clearBgRevealTimer();
         resetGame({ immediateReveal: false });
         gameScreen.classList.remove("active");
+        if (appContainer) appContainer.classList.remove("game-mode");
         if (gameBgLayer) gameBgLayer.classList.remove("active");
         introScreen.classList.remove("hidden");
         introSettingsStage.classList.add("visible");
