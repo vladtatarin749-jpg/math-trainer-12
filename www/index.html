@@ -113,9 +113,10 @@
       transform: translateY(0);
     }
 
-    /* Рабочий экран с фоном bg.jpg */
+    /* Рабочий экран с фоном bg.jpg и поэтапным появлением заданий */
     .game-screen {
       display: none;
+      min-height: 75vh;
       padding-bottom: 48px;
       position: relative;
       z-index: 2;
@@ -130,7 +131,7 @@
       position: fixed;
       inset: 0;
       background-image:
-        linear-gradient(rgba(243, 246, 251, 0.78), rgba(243, 246, 251, 0.86)),
+        linear-gradient(rgba(243, 246, 251, 0.72), rgba(243, 246, 251, 0.82)),
         url("bg.jpg");
       background-size: cover;
       background-position: center;
@@ -141,6 +142,19 @@
 
     .game-bg-layer.active {
       display: block;
+    }
+
+    .game-content-reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      pointer-events: none;
+    }
+
+    .game-content-reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
     }
 
     .header {
@@ -893,91 +907,93 @@
     </section>
 
     <section class="game-screen" id="gameScreen">
-      <div class="header">
-        <div class="header-left">
-          <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
-          <h1 class="title">Математический тренажёр</h1>
-        </div>
-        <div class="stats">
-          <div class="badge" id="progressBadge">Задание 1 из 12</div>
-          <div class="timer-badge" id="timerBadge">00:00</div>
-        </div>
-      </div>
-
-      <div class="mode-subtitle" id="modeSubtitle"></div>
-
-      <div class="cards" id="cardsContainer"></div>
-
-      <div class="actions" id="actionsContainer"></div>
-
-      <div class="result-box" id="resultBox">
-        <p class="result-title" id="resultTitle"></p>
-        <p class="result-text" id="resultText"></p>
-        <div class="penalty-note" id="penaltyNote"></div>
-        <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
-      </div>
-
-      <div class="history-panel" id="historyPanel">
-        <div class="history-header">
-          <h2 class="history-title">Отчёты и монеты Марка</h2>
-          <button type="button" class="btn btn-small" id="retryPendingBtn">Доотправить на почту</button>
-        </div>
-
-        <div class="filters-grid">
-          <div class="field-group">
-            <label class="field-label" for="filterBlockSelect">Блок заданий</label>
-            <select class="select-input" id="filterBlockSelect">
-              <option value="all">Все блоки</option>
-              <option value="problems">Примеры</option>
-              <option value="compare">Сравнение (&lt;, &gt;, =)</option>
-              <option value="equations">Уравнения (X)</option>
-            </select>
+      <div class="game-content-reveal" id="gameContentReveal">
+        <div class="header">
+          <div class="header-left">
+            <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
+            <h1 class="title">Математический тренажёр</h1>
           </div>
-
-          <div class="field-group">
-            <label class="field-label" for="filterPeriodSelect">Период</label>
-            <select class="select-input" id="filterPeriodSelect">
-              <option value="day">Сегодня (день)</option>
-              <option value="week">За 7 дней (неделя)</option>
-              <option value="month">За 30 дней (месяц)</option>
-              <option value="custom">Выбранный период</option>
-              <option value="all">За всё время</option>
-            </select>
+          <div class="stats">
+            <div class="badge" id="progressBadge">Задание 1 из 12</div>
+            <div class="timer-badge" id="timerBadge">00:00</div>
           </div>
         </div>
 
-        <div class="custom-dates-row" id="customDatesRow">
-          <div class="field-group">
-            <label class="field-label" for="dateFromInput">С даты</label>
-            <input type="date" class="date-input" id="dateFromInput" />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="dateToInput">По дату</label>
-            <input type="date" class="date-input" id="dateToInput" />
-          </div>
+        <div class="mode-subtitle" id="modeSubtitle"></div>
+
+        <div class="cards" id="cardsContainer"></div>
+
+        <div class="actions" id="actionsContainer"></div>
+
+        <div class="result-box" id="resultBox">
+          <p class="result-title" id="resultTitle"></p>
+          <p class="result-text" id="resultText"></p>
+          <div class="penalty-note" id="penaltyNote"></div>
+          <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
         </div>
 
-        <div class="summary-cards">
-          <div class="summary-card">
-            <div class="summary-card-label">Верных задач</div>
-            <div class="summary-card-value" id="sumCorrectValue">0</div>
-            <div class="summary-card-sub" id="sumAttemptsSub">Подходов: 0</div>
+        <div class="history-panel" id="historyPanel">
+          <div class="history-header">
+            <h2 class="history-title">Отчёты и монеты Марка</h2>
+            <button type="button" class="btn btn-small" id="retryPendingBtn">Доотправить на почту</button>
           </div>
 
-          <div class="summary-card">
-            <div class="summary-card-label">Засчитано монет</div>
-            <div class="summary-card-value" id="sumCoinsValue">0</div>
-            <div class="summary-card-sub" id="sumPenaltySub">С 3+ ошибками: 0</div>
+          <div class="filters-grid">
+            <div class="field-group">
+              <label class="field-label" for="filterBlockSelect">Блок заданий</label>
+              <select class="select-input" id="filterBlockSelect">
+                <option value="all">Все блоки</option>
+                <option value="problems">Примеры</option>
+                <option value="compare">Сравнение (&lt;, &gt;, =)</option>
+                <option value="equations">Уравнения (X)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterPeriodSelect">Период</label>
+              <select class="select-input" id="filterPeriodSelect">
+                <option value="day">Сегодня (день)</option>
+                <option value="week">За 7 дней (неделя)</option>
+                <option value="month">За 30 дней (месяц)</option>
+                <option value="custom">Выбранный период</option>
+                <option value="all">За всё время</option>
+              </select>
+            </div>
           </div>
 
-          <div class="summary-card">
-            <div class="summary-card-label">В очереди почты</div>
-            <div class="summary-card-value" id="sumPendingValue">0</div>
-            <div class="summary-card-sub">Сохранено на телефоне</div>
+          <div class="custom-dates-row" id="customDatesRow">
+            <div class="field-group">
+              <label class="field-label" for="dateFromInput">С даты</label>
+              <input type="date" class="date-input" id="dateFromInput" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="dateToInput">По дату</label>
+              <input type="date" class="date-input" id="dateToInput" />
+            </div>
           </div>
+
+          <div class="summary-cards">
+            <div class="summary-card">
+              <div class="summary-card-label">Верных задач</div>
+              <div class="summary-card-value" id="sumCorrectValue">0</div>
+              <div class="summary-card-sub" id="sumAttemptsSub">Подходов: 0</div>
+            </div>
+
+            <div class="summary-card">
+              <div class="summary-card-label">Засчитано монет</div>
+              <div class="summary-card-value" id="sumCoinsValue">0</div>
+              <div class="summary-card-sub" id="sumPenaltySub">С 3+ ошибками: 0</div>
+            </div>
+
+            <div class="summary-card">
+              <div class="summary-card-label">В очереди почты</div>
+              <div class="summary-card-value" id="sumPendingValue">0</div>
+              <div class="summary-card-sub">Сохранено на телефоне</div>
+            </div>
+          </div>
+
+          <div class="history-list" id="historyList"></div>
         </div>
-
-        <div class="history-list" id="historyList"></div>
       </div>
     </section>
   </div>
@@ -990,6 +1006,7 @@
       const GIF_DURATION_MS = 3000;
       const INTRO_AUDIO_DELAY_MS = 500;
       const START_BTN_DELAY_MS = 350;
+      const BG_REVEAL_DELAY_MS = 700;
 
       const STORAGE_KEY = "mark_math_trainer_reports_v1";
       const WEB3FORMS_ACCESS_KEY = "cb63de8b-d152-4e41-9dae-9c9c3350f29f";
@@ -1023,6 +1040,7 @@
       let gifLoadFailed = false;
       let introAudioPlayed = false;
       let introAudioTimer = null;
+      let bgRevealTimer = null;
 
       let problems = [];
       let answers = [];
@@ -1044,6 +1062,7 @@
       let filterDateTo = "";
 
       const gameBgLayer = document.getElementById("gameBgLayer");
+      const gameContentReveal = document.getElementById("gameContentReveal");
       const introScreen = document.getElementById("introScreen");
       const introAudio = document.getElementById("introAudio");
       const gifBox = document.getElementById("gifBox");
@@ -1083,6 +1102,33 @@
       const sumPenaltySub = document.getElementById("sumPenaltySub");
       const sumPendingValue = document.getElementById("sumPendingValue");
       const historyList = document.getElementById("historyList");
+
+      function clearBgRevealTimer() {
+        if (bgRevealTimer) {
+          clearTimeout(bgRevealTimer);
+          bgRevealTimer = null;
+        }
+      }
+
+      function triggerBgThenTasksReveal(immediate) {
+        clearBgRevealTimer();
+        if (!gameContentReveal) return;
+
+        gameContentReveal.classList.remove("visible");
+
+        if (immediate) {
+          gameContentReveal.classList.add("visible");
+          return;
+        }
+
+        bgRevealTimer = setTimeout(function () {
+          bgRevealTimer = null;
+          if (gameScreen && gameScreen.classList.contains("active")) {
+            gameContentReveal.classList.add("visible");
+            focusCurrentInput(false);
+          }
+        }, BG_REVEAL_DELAY_MS);
+      }
 
       function loadReportsFromStorage() {
         try {
@@ -1287,12 +1333,13 @@
         introScreen.classList.add("hidden");
         gameScreen.classList.add("active");
         if (gameBgLayer) gameBgLayer.classList.add("active");
-        resetGame();
+        resetGame({ immediateReveal: false });
         renderReportsUI();
       }
 
       function returnToIntroMenu() {
-        resetGame();
+        clearBgRevealTimer();
+        resetGame({ immediateReveal: false });
         gameScreen.classList.remove("active");
         if (gameBgLayer) gameBgLayer.classList.remove("active");
         introScreen.classList.remove("hidden");
@@ -1875,7 +1922,8 @@
         }).join("");
       }
 
-      function resetGame() {
+      function resetGame(options) {
+        const opts = options || {};
         stopTimer();
         problems = [];
         for (let i = 0; i < TOTAL_PROBLEMS; i++) {
@@ -1901,7 +1949,10 @@
         resultBox.classList.remove("visible");
         render(false);
         if (gameScreen.classList.contains("active")) {
-          focusCurrentInput(false);
+          triggerBgThenTasksReveal(Boolean(opts.immediateReveal));
+          if (opts.immediateReveal) {
+            focusCurrentInput(false);
+          }
         }
       }
 
@@ -2250,7 +2301,9 @@
           restartBtn.type = "button";
           restartBtn.className = "btn btn-restart";
           restartBtn.textContent = "Начать заново";
-          restartBtn.addEventListener("click", resetGame);
+          restartBtn.addEventListener("click", function () {
+            resetGame({ immediateReveal: true });
+          });
           actionsContainer.appendChild(restartBtn);
         }
 
@@ -2344,7 +2397,7 @@
 
       initGradeSelect();
       syncIntroSettingsUI();
-      resetGame();
+      resetGame({ immediateReveal: false });
       renderReportsUI();
       startIntroSequence();
     })();
