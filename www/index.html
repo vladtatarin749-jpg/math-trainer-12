@@ -123,7 +123,7 @@
     .game-screen {
       display: none;
       min-height: 75vh;
-      padding-bottom: 120px;
+      padding-bottom: 140px;
       position: relative;
       z-index: 3;
     }
@@ -1145,6 +1145,7 @@
           if (gameScreen && gameScreen.classList.contains("active")) {
             gameContentReveal.classList.add("visible");
             focusInputQuietly(currentStep);
+            gentlyBringCardIntoViewIfNeeded(currentStep);
           }
         }, BG_REVEAL_DELAY_MS);
       }
@@ -1974,6 +1975,7 @@
           triggerBgThenTasksReveal(Boolean(opts.immediateReveal));
           if (opts.immediateReveal) {
             focusInputQuietly(currentStep);
+            gentlyBringCardIntoViewIfNeeded(currentStep);
           }
         }
       }
@@ -1993,25 +1995,45 @@
         }
       }
 
-      function getVisibleViewportBottom() {
+      function getVisibleViewportBounds() {
         const vv = window.visualViewport;
         if (vv && typeof vv.height === "number") {
-          return (vv.offsetTop || 0) + vv.height;
+          const top = vv.offsetTop || 0;
+          return {
+            top: top,
+            bottom: top + vv.height
+          };
         }
-        return window.innerHeight || document.documentElement.clientHeight || 0;
+        return {
+          top: 0,
+          bottom: window.innerHeight || document.documentElement.clientHeight || 0
+        };
       }
 
       function gentlyBringCardIntoViewIfNeeded(stepIndex) {
+        if (isChecked || !gameScreen || !gameScreen.classList.contains("active")) return;
         const cardEl = document.getElementById("card-" + stepIndex);
         if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
 
         const rect = cardEl.getBoundingClientRect();
-        const visibleBottom = getVisibleViewportBottom();
-        const bottomMargin = 64;
+        const bounds = getVisibleViewportBounds();
+        const topMargin = 16;
+        const bottomMargin = 24;
 
-        // Подтягиваем только если карточка действительно ушла за видимый край над клавиатурой
-        if (rect.bottom > visibleBottom - bottomMargin) {
-          const deltaY = Math.ceil(rect.bottom - (visibleBottom - bottomMargin));
+        let deltaY = 0;
+
+        // Если карточка ушла за нижний край над клавиатурой — поднимаем её вверх
+        if (rect.bottom > bounds.bottom - bottomMargin) {
+          deltaY = rect.bottom - (bounds.bottom - bottomMargin);
+        }
+
+        // Если верх карточки скрыт сверху (например, после открытия клавиатуры) — опускаем вниз
+        if (rect.top + deltaY < bounds.top + topMargin) {
+          deltaY = rect.top - (bounds.top + topMargin);
+        }
+
+        deltaY = Math.round(deltaY);
+        if (deltaY !== 0) {
           try {
             window.scrollBy({ top: deltaY, left: 0, behavior: "smooth" });
           } catch (e) {
@@ -2044,9 +2066,11 @@
         isAdvancing = false;
 
         focusInputQuietly(nextIndex);
-        setTimeout(function () {
-          gentlyBringCardIntoViewIfNeeded(nextIndex);
-        }, 80);
+        requestAnimationFrame(function () {
+          setTimeout(function () {
+            gentlyBringCardIntoViewIfNeeded(nextIndex);
+          }, 90);
+        });
       }
 
       function commitStepIfReady(index) {
@@ -2367,6 +2391,17 @@
         }
         syncIntroSettingsUI();
         showStartButtonAfterChoice();
+      }
+
+      if (window.visualViewport) {
+        let viewportAdjustTimer = null;
+        window.visualViewport.addEventListener("resize", function () {
+          if (viewportAdjustTimer) clearTimeout(viewportAdjustTimer);
+          viewportAdjustTimer = setTimeout(function () {
+            viewportAdjustTimer = null;
+            gentlyBringCardIntoViewIfNeeded(currentStep);
+          }, 80);
+        });
       }
 
       introGradeSelect.addEventListener("change", function (e) {
