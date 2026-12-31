@@ -28,6 +28,8 @@
       padding: 20px;
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
       align-self: flex-start;
+      position: relative;
+      overflow: hidden;
     }
 
     /* Экран-обложка */
@@ -38,6 +40,8 @@
       text-align: center;
       gap: 16px;
       padding: 8px 0 4px;
+      position: relative;
+      z-index: 2;
     }
 
     .intro-screen.hidden {
@@ -109,13 +113,33 @@
       transform: translateY(0);
     }
 
-    /* Рабочий экран */
+    /* Рабочий экран с фоном bg.jpg */
     .game-screen {
       display: none;
       padding-bottom: 48px;
+      position: relative;
+      z-index: 2;
     }
 
     .game-screen.active {
+      display: block;
+    }
+
+    .game-bg-layer {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(243, 246, 251, 0.78), rgba(243, 246, 251, 0.86)),
+        url("bg.jpg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .game-bg-layer.active {
       display: block;
     }
 
@@ -125,8 +149,10 @@
       align-items: center;
       gap: 12px;
       margin-bottom: 14px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #e2e8f0;
       flex-wrap: wrap;
     }
 
@@ -171,8 +197,12 @@
     .mode-subtitle {
       font-size: 13px;
       font-weight: 700;
-      color: #475569;
+      color: #334155;
       margin-bottom: 14px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid #e2e8f0;
     }
 
     .stats {
@@ -318,7 +348,7 @@
       border: 2px solid #e2e8f0;
       border-radius: 16px;
       padding: 14px 16px;
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.94);
       scroll-margin-top: 24px;
       scroll-margin-bottom: 140px;
       transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
@@ -326,30 +356,30 @@
 
     .card.active {
       border-color: #3b82f6;
-      background: #f8fbff;
+      background: rgba(248, 251, 255, 0.96);
       box-shadow: 0 4px 14px rgba(59, 130, 246, 0.12);
     }
 
     .card.locked {
-      background: #f8fafc;
+      background: rgba(248, 250, 252, 0.94);
       border-color: #cbd5e1;
     }
 
     .card.preview {
       border-style: dashed;
       border-color: #cbd5e1;
-      background: #fafafa;
-      opacity: 0.78;
+      background: rgba(250, 250, 250, 0.88);
+      opacity: 0.82;
     }
 
     .card.correct {
       border-color: #16a34a;
-      background: #f0fdf4;
+      background: rgba(240, 253, 244, 0.95);
     }
 
     .card.wrong {
       border-color: #dc2626;
-      background: #fef2f2;
+      background: rgba(254, 242, 242, 0.95);
     }
 
     .card-top {
@@ -542,11 +572,25 @@
       color: #ffffff;
     }
 
+    .btn-small {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 13px;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    .btn-small:hover:not(:disabled) {
+      background: #dbeafe;
+    }
+
     .result-box {
       margin-top: 16px;
       padding: 16px;
       border-radius: 16px;
-      background: #eff6ff;
+      background: rgba(239, 246, 255, 0.96);
       border: 1px solid #bfdbfe;
       display: none;
       scroll-margin-bottom: 120px;
@@ -568,6 +612,23 @@
       font-size: 15px;
       line-height: 1.45;
       color: #1e293b;
+    }
+
+    .penalty-note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.4;
+      display: none;
+    }
+
+    .penalty-note.visible {
+      display: block;
     }
 
     .report-status {
@@ -598,9 +659,194 @@
       background: #fee2e2;
       color: #b91c1c;
     }
+
+    /* Панель отчётов, фильтров и подсчёта монет */
+    .history-panel {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .filters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 440px) {
+      .filters-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .select-input,
+    .date-input {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .custom-dates-row {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .custom-dates-row.visible {
+      display: grid;
+    }
+
+    @media (max-width: 440px) {
+      .custom-dates-row.visible {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .summary-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 460px) {
+      .summary-cards {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .summary-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .summary-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .summary-card-value {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .summary-card-sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .history-item-meta {
+      color: #475569;
+      font-size: 12px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .status-pill.sent {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .status-pill.pending {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .status-pill.zero-coins {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .history-empty {
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      padding: 14px 8px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px dashed #cbd5e1;
+    }
   </style>
 </head>
 <body>
+  <div class="game-bg-layer" id="gameBgLayer" aria-hidden="true"></div>
+
   <div class="app">
     <section class="intro-screen" id="introScreen">
       <h1 class="intro-title">Математический тренажёр</h1>
@@ -667,18 +913,85 @@
       <div class="result-box" id="resultBox">
         <p class="result-title" id="resultTitle"></p>
         <p class="result-text" id="resultText"></p>
+        <div class="penalty-note" id="penaltyNote"></div>
         <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
+      </div>
+
+      <div class="history-panel" id="historyPanel">
+        <div class="history-header">
+          <h2 class="history-title">Отчёты и монеты Марка</h2>
+          <button type="button" class="btn btn-small" id="retryPendingBtn">Доотправить на почту</button>
+        </div>
+
+        <div class="filters-grid">
+          <div class="field-group">
+            <label class="field-label" for="filterBlockSelect">Блок заданий</label>
+            <select class="select-input" id="filterBlockSelect">
+              <option value="all">Все блоки</option>
+              <option value="problems">Примеры</option>
+              <option value="compare">Сравнение (&lt;, &gt;, =)</option>
+              <option value="equations">Уравнения (X)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="filterPeriodSelect">Период</label>
+            <select class="select-input" id="filterPeriodSelect">
+              <option value="day">Сегодня (день)</option>
+              <option value="week">За 7 дней (неделя)</option>
+              <option value="month">За 30 дней (месяц)</option>
+              <option value="custom">Выбранный период</option>
+              <option value="all">За всё время</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="custom-dates-row" id="customDatesRow">
+          <div class="field-group">
+            <label class="field-label" for="dateFromInput">С даты</label>
+            <input type="date" class="date-input" id="dateFromInput" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="dateToInput">По дату</label>
+            <input type="date" class="date-input" id="dateToInput" />
+          </div>
+        </div>
+
+        <div class="summary-cards">
+          <div class="summary-card">
+            <div class="summary-card-label">Верных задач</div>
+            <div class="summary-card-value" id="sumCorrectValue">0</div>
+            <div class="summary-card-sub" id="sumAttemptsSub">Подходов: 0</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-card-label">Засчитано монет</div>
+            <div class="summary-card-value" id="sumCoinsValue">0</div>
+            <div class="summary-card-sub" id="sumPenaltySub">С 3+ ошибками: 0</div>
+          </div>
+
+          <div class="summary-card">
+            <div class="summary-card-label">В очереди почты</div>
+            <div class="summary-card-value" id="sumPendingValue">0</div>
+            <div class="summary-card-sub">Сохранено на телефоне</div>
+          </div>
+        </div>
+
+        <div class="history-list" id="historyList"></div>
       </div>
     </section>
   </div>
 
   <script>
     (function () {
+      const CHILD_NAME = "Марк";
       const TOTAL_PROBLEMS = 12;
+      const MAX_ALLOWED_ERRORS_FOR_COINS = 2; // 3 и более ошибок отменяют монеты за блок
       const GIF_DURATION_MS = 3000;
       const INTRO_AUDIO_DELAY_MS = 500;
       const START_BTN_DELAY_MS = 350;
 
+      const STORAGE_KEY = "mark_math_trainer_reports_v1";
       const WEB3FORMS_ACCESS_KEY = "cb63de8b-d152-4e41-9dae-9c9c3350f29f";
       const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
       const REPORT_TIMEOUT_MS = 12000;
@@ -717,13 +1030,20 @@
       let currentStep = 0;
       let isChecked = false;
       let isAdvancing = false;
-      let reportSentForSession = false;
       let isSendingReport = false;
+      let currentSessionId = null;
 
       let timerStarted = false;
       let timerInterval = null;
       let elapsedSeconds = 0;
 
+      let reportsHistory = loadReportsFromStorage();
+      let filterBlock = "all";
+      let filterPeriod = "day";
+      let filterDateFrom = "";
+      let filterDateTo = "";
+
+      const gameBgLayer = document.getElementById("gameBgLayer");
       const introScreen = document.getElementById("introScreen");
       const introAudio = document.getElementById("introAudio");
       const gifBox = document.getElementById("gifBox");
@@ -747,7 +1067,39 @@
       const resultBox = document.getElementById("resultBox");
       const resultTitle = document.getElementById("resultTitle");
       const resultText = document.getElementById("resultText");
+      const penaltyNote = document.getElementById("penaltyNote");
       const reportStatus = document.getElementById("reportStatus");
+
+      const filterBlockSelect = document.getElementById("filterBlockSelect");
+      const filterPeriodSelect = document.getElementById("filterPeriodSelect");
+      const customDatesRow = document.getElementById("customDatesRow");
+      const dateFromInput = document.getElementById("dateFromInput");
+      const dateToInput = document.getElementById("dateToInput");
+      const retryPendingBtn = document.getElementById("retryPendingBtn");
+
+      const sumCorrectValue = document.getElementById("sumCorrectValue");
+      const sumAttemptsSub = document.getElementById("sumAttemptsSub");
+      const sumCoinsValue = document.getElementById("sumCoinsValue");
+      const sumPenaltySub = document.getElementById("sumPenaltySub");
+      const sumPendingValue = document.getElementById("sumPendingValue");
+      const historyList = document.getElementById("historyList");
+
+      function loadReportsFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveReportsToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(reportsHistory));
+        } catch (e) {}
+      }
 
       function setReportStatus(text, state) {
         if (!reportStatus) return;
@@ -934,12 +1286,15 @@
         stopIntroAudio();
         introScreen.classList.add("hidden");
         gameScreen.classList.add("active");
+        if (gameBgLayer) gameBgLayer.classList.add("active");
         resetGame();
+        renderReportsUI();
       }
 
       function returnToIntroMenu() {
         resetGame();
         gameScreen.classList.remove("active");
+        if (gameBgLayer) gameBgLayer.classList.remove("active");
         introScreen.classList.remove("hidden");
         introSettingsStage.classList.add("visible");
         startBtnStage.classList.add("visible");
@@ -1219,6 +1574,20 @@
         return mins + ":" + secs;
       }
 
+      function formatDateTime(ts) {
+        try {
+          const d = new Date(ts);
+          return d.toLocaleString("ru-RU", {
+            day: "2-digit",
+            month: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (e) {
+          return "";
+        }
+      }
+
       function startTimerIfNeeded() {
         if (timerStarted || isChecked) return;
         timerStarted = true;
@@ -1235,6 +1604,16 @@
         }
       }
 
+      function calculateCoinsForAttempt(correctCount, totalCount) {
+        const wrongCount = Math.max(0, totalCount - correctCount);
+        const rewardCancelled = wrongCount > MAX_ALLOWED_ERRORS_FOR_COINS;
+        return {
+          wrongCount: wrongCount,
+          rewardCancelled: rewardCancelled,
+          earnedCoins: rewardCancelled ? 0 : correctCount
+        };
+      }
+
       function isMailGatewayConfigured() {
         return (
           typeof WEB3FORMS_ACCESS_KEY === "string" &&
@@ -1244,97 +1623,256 @@
         );
       }
 
-      function buildMailMessage(correctCount) {
-        const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
-        const opsInfo = getActiveOps().map(opSymbol).join(" ");
-        const timeText = formatTime(elapsedSeconds);
-        let noteText = "Можно спокойно повторить ошибки и попробовать ещё раз.";
-        if (correctCount === TOTAL_PROBLEMS) {
-          noteText = "Всё решено верно — можно порадовать маленькой вкусняшкой!";
-        } else if (correctCount >= Math.ceil(TOTAL_PROBLEMS * 0.75)) {
-          noteText = "Хороший результат — отличный повод похвалить за старание.";
-        }
+      function buildMailMessageFromRecord(rec) {
+        const blockName = BLOCK_LABELS[rec.block] || "Примеры";
+        const opsInfo = Array.isArray(rec.ops) && rec.ops.length > 0 ? rec.ops.map(opSymbol).join(" ") : "+ −";
+        const timeText = formatTime(rec.elapsedSeconds || 0);
+        const coinLine = rec.rewardCancelled
+          ? "Засчитано монет: 0 (ошибок: " + rec.wrongCount + " — поощрение за блок отменено)"
+          : "Засчитано монет: " + rec.earnedCoins + " (ошибок: " + rec.wrongCount + ")";
 
         return [
-          "Математический тренажёр",
+          "Математический тренажёр (" + CHILD_NAME + ")",
+          "• Дата: " + formatDateTime(rec.timestamp),
           "• Блок: " + blockName,
-          "• Уровень: " + GRADE_CONFIGS[selectedGrade].label,
+          "• Уровень: " + (rec.gradeLabel || (rec.grade + " класс")),
           "• Действия: " + opsInfo,
-          "• Результат: " + correctCount + " из " + TOTAL_PROBLEMS + " (монет: " + correctCount + ")",
-          "• Время: " + timeText,
-          "• Идея: " + noteText
+          "• Результат: " + rec.correctCount + " из " + rec.totalCount,
+          "• " + coinLine,
+          "• Время: " + timeText
         ].join("\n");
       }
 
-      async function sendMailReport(correctCount) {
-        if (isSendingReport) return;
-
-        if (reportSentForSession) {
-          setReportStatus("Отчёт отправлен на почту", "success");
-          return;
+      async function transmitRecordToMail(rec) {
+        if (!isMailGatewayConfigured() || typeof fetch !== "function") {
+          return false;
         }
 
-        if (!isMailGatewayConfigured() || typeof fetch !== "function") {
-          setReportStatus("Не удалось отправить отчёт (не настроен шлюз)", "error");
+        const blockName = BLOCK_LABELS[rec.block] || "Примеры";
+        const coinSuffix = rec.rewardCancelled ? "0 монет (3+ ошибок)" : rec.earnedCoins + " монет";
+        const payload = {
+          access_key: WEB3FORMS_ACCESS_KEY.trim(),
+          subject: CHILD_NAME + " [" + blockName + "]: " + rec.correctCount + "/" + rec.totalCount + " · " + coinSuffix,
+          from_name: "Тренажёр счёта — " + CHILD_NAME,
+          message: buildMailMessageFromRecord(rec)
+        };
+
+        const retryDelaysMs = [0, 1500];
+
+        for (let attempt = 0; attempt < retryDelaysMs.length; attempt++) {
+          if (retryDelaysMs[attempt] > 0) {
+            await sleep(retryDelaysMs[attempt]);
+          }
+
+          try {
+            const response = await fetchWithTimeout(
+              WEB3FORMS_ENDPOINT,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Accept": "application/json"
+                },
+                body: JSON.stringify(payload)
+              },
+              REPORT_TIMEOUT_MS
+            );
+
+            const data = await response.json().catch(function () {
+              return null;
+            });
+
+            if (response.ok && data && data.success) {
+              return true;
+            }
+          } catch (e) {
+            // Сеть недоступна или таймаут
+          }
+        }
+
+        return false;
+      }
+
+      async function sendSessionReport(recordId) {
+        if (isSendingReport) return;
+        const rec = reportsHistory.find(function (item) {
+          return item.id === recordId;
+        });
+        if (!rec) return;
+
+        if (rec.sent) {
+          setReportStatus("Отчёт сохранён на телефоне и отправлен на почту", "success");
+          renderReportsUI();
           return;
         }
 
         isSendingReport = true;
-        setReportStatus("Отправка отчёта на почту...", "loading");
-
-        const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
-        const payload = {
-          access_key: WEB3FORMS_ACCESS_KEY.trim(),
-          subject: "Тренажёр счёта [" + blockName + "]: " + correctCount + " из " + TOTAL_PROBLEMS + " (" + GRADE_CONFIGS[selectedGrade].label + ")",
-          from_name: "Тренажёр счёта",
-          message: buildMailMessage(correctCount)
-        };
-
-        const retryDelaysMs = [0, 2000, 4000];
+        setReportStatus("Сохранено на телефоне. Отправка на почту...", "loading");
 
         try {
-          for (let attempt = 0; attempt < retryDelaysMs.length; attempt++) {
-            if (retryDelaysMs[attempt] > 0) {
-              setReportStatus(
-                "Повторная попытка отправки (" + (attempt + 1) + " из " + retryDelaysMs.length + ")...",
-                "loading"
-              );
-              await sleep(retryDelaysMs[attempt]);
-            }
+          const ok = await transmitRecordToMail(rec);
+          rec.sent = Boolean(ok);
+          saveReportsToStorage();
 
-            try {
-              const response = await fetchWithTimeout(
-                WEB3FORMS_ENDPOINT,
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    "Accept": "application/json"
-                  },
-                  body: JSON.stringify(payload)
-                },
-                REPORT_TIMEOUT_MS
-              );
-
-              const data = await response.json().catch(function () {
-                return null;
-              });
-
-              if (response.ok && data && data.success) {
-                reportSentForSession = true;
-                setReportStatus("Отчёт отправлен на почту", "success");
-                return;
-              }
-            } catch (e) {
-              // Ошибка соединения или таймаут — переходим к следующей попытке
-            }
+          if (rec.sent) {
+            setReportStatus("Отчёт сохранён на телефоне и отправлен на почту", "success");
+          } else {
+            setReportStatus("Нет связи или ошибка сети — отчёт сохранён на телефоне в очереди", "error");
           }
-
-          reportSentForSession = false;
-          setReportStatus("Не удалось отправить отчёт (проверьте сеть)", "error");
         } finally {
           isSendingReport = false;
+          renderReportsUI();
         }
+      }
+
+      async function retryPendingReports() {
+        if (isSendingReport) return;
+        const pending = reportsHistory.filter(function (item) {
+          return !item.sent;
+        });
+
+        if (pending.length === 0) {
+          setReportStatus("Все сохранённые отчёты уже отправлены на почту", "success");
+          renderReportsUI();
+          return;
+        }
+
+        isSendingReport = true;
+        setReportStatus("Доотправка отчётов из очереди (" + pending.length + ")...", "loading");
+
+        let deliveredNow = 0;
+        try {
+          for (let i = 0; i < pending.length; i++) {
+            const item = pending[i];
+            const ok = await transmitRecordToMail(item);
+            if (ok) {
+              item.sent = true;
+              deliveredNow += 1;
+            }
+          }
+          saveReportsToStorage();
+
+          const leftPending = reportsHistory.filter(function (item) {
+            return !item.sent;
+          }).length;
+
+          if (leftPending === 0) {
+            setReportStatus("Все отчёты успешно отправлены на почту (" + deliveredNow + ")", "success");
+          } else if (deliveredNow > 0) {
+            setReportStatus("Отправлено: " + deliveredNow + ", в очереди остаётся: " + leftPending, "info");
+          } else {
+            setReportStatus("Не удалось отправить — проверьте интернет и попробуйте снова", "error");
+          }
+        } finally {
+          isSendingReport = false;
+          renderReportsUI();
+        }
+      }
+
+      function getFilteredReports() {
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+        let fromTs = null;
+        let toTs = null;
+
+        if (filterPeriod === "custom") {
+          if (filterDateFrom) {
+            const dFrom = new Date(filterDateFrom + "T00:00:00");
+            if (!isNaN(dFrom.getTime())) fromTs = dFrom.getTime();
+          }
+          if (filterDateTo) {
+            const dTo = new Date(filterDateTo + "T23:59:59.999");
+            if (!isNaN(dTo.getTime())) toTs = dTo.getTime();
+          }
+        }
+
+        return reportsHistory.filter(function (rec) {
+          if (filterBlock !== "all" && rec.block !== filterBlock) {
+            return false;
+          }
+
+          const ts = Number(rec.timestamp) || 0;
+          if (filterPeriod === "day") {
+            return ts >= startOfToday;
+          }
+          if (filterPeriod === "week") {
+            return ts >= sevenDaysAgoMs;
+          }
+          if (filterPeriod === "month") {
+            return ts >= thirtyDaysAgoMs;
+          }
+          if (filterPeriod === "custom") {
+            if (fromTs !== null && ts < fromTs) return false;
+            if (toTs !== null && ts > toTs) return false;
+            return true;
+          }
+          return true;
+        });
+      }
+
+      function renderReportsUI() {
+        if (!historyList) return;
+
+        const filtered = getFilteredReports();
+        let totalCorrect = 0;
+        let totalCoins = 0;
+        let cancelledCount = 0;
+
+        for (let i = 0; i < filtered.length; i++) {
+          const r = filtered[i];
+          totalCorrect += Number(r.correctCount) || 0;
+          totalCoins += Number(r.earnedCoins) || 0;
+          if (r.rewardCancelled) cancelledCount += 1;
+        }
+
+        const pendingTotal = reportsHistory.filter(function (r) {
+          return !r.sent;
+        }).length;
+
+        sumCorrectValue.textContent = String(totalCorrect);
+        sumAttemptsSub.textContent = "Подходов: " + filtered.length;
+        sumCoinsValue.textContent = String(totalCoins);
+        sumPenaltySub.textContent = "С 3+ ошибками: " + cancelledCount;
+        sumPendingValue.textContent = String(pendingTotal);
+
+        retryPendingBtn.disabled = isSendingReport || pendingTotal === 0;
+
+        if (filtered.length === 0) {
+          historyList.innerHTML = '<div class="history-empty">За выбранный период и блок отчётов пока нет.</div>';
+          return;
+        }
+
+        const sorted = filtered.slice().sort(function (a, b) {
+          return (b.timestamp || 0) - (a.timestamp || 0);
+        });
+
+        historyList.innerHTML = sorted.map(function (rec) {
+          const bName = BLOCK_LABELS[rec.block] || "Примеры";
+          const mailBadge = rec.sent
+            ? '<span class="status-pill sent">На почте</span>'
+            : '<span class="status-pill pending">В очереди</span>';
+          const coinBadge = rec.rewardCancelled
+            ? '<span class="status-pill zero-coins">0 монет (3+ ошибок)</span>'
+            : '<span class="status-pill sent">+' + rec.earnedCoins + ' монет</span>';
+
+          return (
+            '<div class="history-item">' +
+              '<div class="history-item-top">' +
+                '<span>' + escapeHtml(bName) + ' · ' + rec.correctCount + '/' + rec.totalCount + '</span>' +
+                '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + coinBadge + mailBadge + '</div>' +
+              '</div>' +
+              '<div class="history-item-meta">' +
+                escapeHtml(formatDateTime(rec.timestamp)) +
+                ' · ' + escapeHtml(rec.gradeLabel || (rec.grade + " класс")) +
+                ' · Ошибок: ' + rec.wrongCount +
+                ' · Время: ' + formatTime(rec.elapsedSeconds || 0) +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
       }
 
       function resetGame() {
@@ -1348,8 +1886,8 @@
         currentStep = 0;
         isChecked = false;
         isAdvancing = false;
-        reportSentForSession = false;
         isSendingReport = false;
+        currentSessionId = null;
         timerStarted = false;
         elapsedSeconds = 0;
 
@@ -1358,6 +1896,8 @@
         modeSubtitle.textContent = "Блок: " + blockName + " · " + GRADE_CONFIGS[selectedGrade].label + " · Действия: " + opsInfo;
         timerBadge.textContent = "00:00";
         setReportStatus("", "idle");
+        penaltyNote.classList.remove("visible");
+        penaltyNote.textContent = "";
         resultBox.classList.remove("visible");
         render(false);
         if (gameScreen.classList.contains("active")) {
@@ -1500,18 +2040,51 @@
           }
         }
 
+        const coinCalc = calculateCoinsForAttempt(correctCount, TOTAL_PROBLEMS);
         render(false);
 
         const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
+        const newRecord = {
+          id: "rep_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+          timestamp: Date.now(),
+          block: selectedBlock,
+          grade: selectedGrade,
+          gradeLabel: GRADE_CONFIGS[selectedGrade].label,
+          ops: getActiveOps().slice(),
+          correctCount: correctCount,
+          wrongCount: coinCalc.wrongCount,
+          totalCount: TOTAL_PROBLEMS,
+          earnedCoins: coinCalc.earnedCoins,
+          rewardCancelled: coinCalc.rewardCancelled,
+          elapsedSeconds: elapsedSeconds,
+          sent: false
+        };
+
+        currentSessionId = newRecord.id;
+        reportsHistory.unshift(newRecord);
+        saveReportsToStorage();
+        renderReportsUI();
+
         resultBox.classList.add("visible");
         resultTitle.textContent = "Результат: " + correctCount + " из " + TOTAL_PROBLEMS + " (" + blockName + ", " + GRADE_CONFIGS[selectedGrade].label + ")";
-        resultText.textContent =
-          "Заработано монет: " + correctCount + " из 12 · Время: " + formatTime(elapsedSeconds) + ". " +
-          (correctCount === TOTAL_PROBLEMS
-            ? "Отличная работа! Все задания выполнены верно."
-            : "Проверь задания, отмеченные красным, и попробуй ещё раз.");
 
-        sendMailReport(correctCount);
+        if (coinCalc.rewardCancelled) {
+          resultText.textContent =
+            "Ошибок: " + coinCalc.wrongCount + " · Засчитано монет: 0 из " + TOTAL_PROBLEMS + " · Время: " + formatTime(elapsedSeconds) + ".";
+          penaltyNote.textContent =
+            "Марк, в этом подходе было 3 или больше ошибок, поэтому монетки за блок пока не засчитались. Не расстраивайся — давай немного не спешить и в следующий раз обязательно получится лучше!";
+          penaltyNote.classList.add("visible");
+        } else {
+          penaltyNote.classList.remove("visible");
+          penaltyNote.textContent = "";
+          resultText.textContent =
+            "Заработано монет: " + coinCalc.earnedCoins + " из " + TOTAL_PROBLEMS + " · Время: " + formatTime(elapsedSeconds) + ". " +
+            (correctCount === TOTAL_PROBLEMS
+              ? "Отличная работа! Все задания выполнены верно."
+              : "Хороший результат! Ошибок меньше 3 — монетки зачислены.");
+        }
+
+        sendSessionReport(newRecord.id);
 
         setTimeout(function () {
           scrollElementIntoViewSmooth(resultBox);
@@ -1737,12 +2310,42 @@
         if (btn) onOpToggled(btn.getAttribute("data-op"));
       });
 
+      filterBlockSelect.addEventListener("change", function (e) {
+        filterBlock = e.target.value;
+        renderReportsUI();
+      });
+
+      filterPeriodSelect.addEventListener("change", function (e) {
+        filterPeriod = e.target.value;
+        if (filterPeriod === "custom") {
+          customDatesRow.classList.add("visible");
+        } else {
+          customDatesRow.classList.remove("visible");
+        }
+        renderReportsUI();
+      });
+
+      dateFromInput.addEventListener("change", function (e) {
+        filterDateFrom = e.target.value;
+        renderReportsUI();
+      });
+
+      dateToInput.addEventListener("change", function (e) {
+        filterDateTo = e.target.value;
+        renderReportsUI();
+      });
+
+      retryPendingBtn.addEventListener("click", function () {
+        retryPendingReports();
+      });
+
       startBtn.addEventListener("click", enterGameFromIntro);
       homeBtn.addEventListener("click", returnToIntroMenu);
 
       initGradeSelect();
       syncIntroSettingsUI();
       resetGame();
+      renderReportsUI();
       startIntroSequence();
     })();
   </script>
