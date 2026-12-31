@@ -124,7 +124,7 @@
     .game-screen {
       display: none;
       min-height: 75vh;
-      padding-bottom: 48px;
+      padding-bottom: 260px;
       position: relative;
       z-index: 3;
     }
@@ -357,8 +357,8 @@
       border-radius: 16px;
       padding: 14px 16px;
       background: rgba(255, 255, 255, 0.94);
-      scroll-margin-top: 24px;
-      scroll-margin-bottom: 140px;
+      scroll-margin-top: 16px;
+      scroll-margin-bottom: 24px;
       transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
@@ -668,16 +668,18 @@
       color: #b91c1c;
     }
 
-    /* Панель отчётов, фильтров и подсчёта монет */
+    /* Панель отчётов, фильтров и подсчёта монет на главном экране */
     .history-panel {
-      margin-top: 20px;
+      width: 100%;
+      margin-top: 4px;
       padding: 16px;
       border-radius: 16px;
-      background: rgba(255, 255, 255, 0.95);
+      background: #f8fafc;
       border: 1px solid #cbd5e1;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      text-align: left;
     }
 
     .history-header {
@@ -759,7 +761,7 @@
     }
 
     .summary-card {
-      background: #f8fafc;
+      background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 10px 12px;
@@ -798,7 +800,7 @@
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 10px 12px;
-      background: #f8fafc;
+      background: #ffffff;
       font-size: 13px;
       display: flex;
       flex-direction: column;
@@ -846,7 +848,7 @@
       color: #64748b;
       font-size: 13px;
       padding: 14px 8px;
-      background: #f8fafc;
+      background: #ffffff;
       border-radius: 12px;
       border: 1px dashed #cbd5e1;
     }
@@ -897,32 +899,6 @@
 
       <div class="start-stage" id="startBtnStage">
         <button type="button" class="btn btn-start" id="startBtn">Начать</button>
-      </div>
-    </section>
-
-    <section class="game-screen" id="gameScreen">
-      <div class="header">
-        <div class="header-left">
-          <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
-          <h1 class="title">Математический тренажёр</h1>
-        </div>
-        <div class="stats">
-          <div class="badge" id="progressBadge">Задание 1 из 12</div>
-          <div class="timer-badge" id="timerBadge">00:00</div>
-        </div>
-      </div>
-
-      <div class="mode-subtitle" id="modeSubtitle"></div>
-
-      <div class="cards" id="cardsContainer"></div>
-
-      <div class="actions" id="actionsContainer"></div>
-
-      <div class="result-box" id="resultBox">
-        <p class="result-title" id="resultTitle"></p>
-        <p class="result-text" id="resultText"></p>
-        <div class="penalty-note" id="penaltyNote"></div>
-        <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
       </div>
 
       <div class="history-panel" id="historyPanel">
@@ -986,6 +962,32 @@
         </div>
 
         <div class="history-list" id="historyList"></div>
+      </div>
+    </section>
+
+    <section class="game-screen" id="gameScreen">
+      <div class="header">
+        <div class="header-left">
+          <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
+          <h1 class="title">Математический тренажёр</h1>
+        </div>
+        <div class="stats">
+          <div class="badge" id="progressBadge">Задание 1 из 12</div>
+          <div class="timer-badge" id="timerBadge">00:00</div>
+        </div>
+      </div>
+
+      <div class="mode-subtitle" id="modeSubtitle"></div>
+
+      <div class="cards" id="cardsContainer"></div>
+
+      <div class="actions" id="actionsContainer"></div>
+
+      <div class="result-box" id="resultBox">
+        <p class="result-title" id="resultTitle"></p>
+        <p class="result-text" id="resultText"></p>
+        <div class="penalty-note" id="penaltyNote"></div>
+        <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
       </div>
     </section>
   </div>
@@ -1372,6 +1374,7 @@
         introScreen.classList.remove("hidden");
         revealIntroControlsNow();
         syncIntroSettingsUI();
+        renderReportsUI();
         try {
           window.scrollTo({ top: 0, left: 0, behavior: "auto" });
         } catch (e) {
@@ -1983,10 +1986,38 @@
         }
       }
 
+      function scrollCardIntoViewClean(el) {
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const visibleHeight = (window.visualViewport && window.visualViewport.height)
+          ? window.visualViewport.height
+          : window.innerHeight;
+        const topMargin = 20;
+        const bottomMargin = 28;
+        let deltaY = 0;
+
+        if (rect.top < topMargin) {
+          deltaY = rect.top - topMargin;
+        } else if (rect.bottom > visibleHeight - bottomMargin) {
+          deltaY = rect.bottom - (visibleHeight - bottomMargin);
+        }
+
+        if (Math.abs(deltaY) < 4) return;
+
+        const targetTop = Math.max(0, (window.scrollY || window.pageYOffset || 0) + deltaY);
+        try {
+          window.scrollTo({ top: targetTop, left: 0, behavior: "smooth" });
+        } catch (e) {
+          try {
+            window.scrollTo(0, targetTop);
+          } catch (err) {}
+        }
+      }
+
       function scrollElementIntoViewSmooth(el) {
         if (!el) return;
         try {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } catch (e) {
           try {
             el.scrollIntoView();
@@ -2004,7 +2035,7 @@
 
         const cardEl = document.getElementById("card-" + stepIndex);
         if (cardEl) {
-          scrollElementIntoViewSmooth(cardEl);
+          scrollCardIntoViewClean(cardEl);
         }
         if (stepIndex === TOTAL_PROBLEMS - 1) {
           setTimeout(function () {
@@ -2024,19 +2055,21 @@
         focusTimer = setTimeout(function () {
           focusTimer = null;
           const input = document.getElementById("input-" + currentStep);
-          if (shouldScroll) {
-            scrollStepAndActionsIntoView(currentStep);
-          }
           if (input && !input.disabled) {
             try {
-              input.focus({ preventScroll: Boolean(shouldScroll) });
+              input.focus({ preventScroll: true });
             } catch (e) {
               try {
                 input.focus();
               } catch (err) {}
             }
           }
-        }, 50);
+          if (shouldScroll) {
+            setTimeout(function () {
+              scrollStepAndActionsIntoView(currentStep);
+            }, 60);
+          }
+        }, 40);
       }
 
       function handleInputChange(index, value) {
@@ -2075,7 +2108,7 @@
           isAdvancing = true;
           lockedSteps[index] = true;
           currentStep = index + 1;
-          render(true);
+          render(false);
           isAdvancing = false;
           focusCurrentInput(true);
           return true;
@@ -2099,7 +2132,7 @@
           isAdvancing = true;
           lockedSteps[index] = true;
           currentStep = index + 1;
-          render(true);
+          render(false);
           isAdvancing = false;
           focusCurrentInput(true);
         } else {
