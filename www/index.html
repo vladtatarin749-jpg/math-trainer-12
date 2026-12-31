@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <title>Тренажёр счёта — 1–11 классы</title>
   <style>
     * {
@@ -123,7 +123,7 @@
     .game-screen {
       display: none;
       min-height: 75vh;
-      padding-bottom: 48px;
+      padding-bottom: 120px;
       position: relative;
       z-index: 3;
     }
@@ -1993,17 +1993,25 @@
         }
       }
 
+      function getVisibleViewportBottom() {
+        const vv = window.visualViewport;
+        if (vv && typeof vv.height === "number") {
+          return (vv.offsetTop || 0) + vv.height;
+        }
+        return window.innerHeight || document.documentElement.clientHeight || 0;
+      }
+
       function gentlyBringCardIntoViewIfNeeded(stepIndex) {
         const cardEl = document.getElementById("card-" + stepIndex);
         if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
 
         const rect = cardEl.getBoundingClientRect();
-        const viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
-        const bottomMargin = 24;
+        const visibleBottom = getVisibleViewportBottom();
+        const bottomMargin = 64;
 
-        // Подтягиваем страницу ровно на нужную дельту только если карточка вышла за нижний край экрана
-        if (rect.bottom > viewportH - bottomMargin) {
-          const deltaY = Math.ceil(rect.bottom - (viewportH - bottomMargin));
+        // Подтягиваем только если карточка действительно ушла за видимый край над клавиатурой
+        if (rect.bottom > visibleBottom - bottomMargin) {
+          const deltaY = Math.ceil(rect.bottom - (visibleBottom - bottomMargin));
           try {
             window.scrollBy({ top: deltaY, left: 0, behavior: "smooth" });
           } catch (e) {
@@ -2036,9 +2044,9 @@
         isAdvancing = false;
 
         focusInputQuietly(nextIndex);
-        requestAnimationFrame(function () {
+        setTimeout(function () {
           gentlyBringCardIntoViewIfNeeded(nextIndex);
-        });
+        }, 80);
       }
 
       function commitStepIfReady(index) {
