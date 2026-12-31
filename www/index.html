@@ -36,6 +36,7 @@
     .app.game-mode {
       background: transparent;
       box-shadow: none;
+      overflow: visible;
     }
 
     /* Экран-обложка */
@@ -119,7 +120,7 @@
       transform: translateY(0);
     }
 
-    /* Рабочий экран с фоном bg.jpg и поэтапным появлением заданий */
+    /* Рабочий экран с фоном bg.jpg и плавным появлением карточек */
     .game-screen {
       display: none;
       min-height: 75vh;
@@ -369,14 +370,14 @@
       border-radius: 16px;
       padding: 14px 16px;
       background: rgba(255, 255, 255, 0.94);
-      scroll-margin-top: 24px;
-      scroll-margin-bottom: 140px;
-      transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+      scroll-margin-top: 20px;
+      scroll-margin-bottom: 120px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
     .card.active {
       border-color: #3b82f6;
-      background: rgba(248, 251, 255, 0.96);
+      background: rgba(248, 251, 255, 0.97);
       box-shadow: 0 4px 14px rgba(59, 130, 246, 0.12);
     }
 
@@ -389,7 +390,7 @@
       border-style: dashed;
       border-color: #cbd5e1;
       background: rgba(250, 250, 250, 0.88);
-      opacity: 0.82;
+      opacity: 0.85;
     }
 
     .card.correct {
@@ -1047,6 +1048,8 @@
       let introAudioPlayed = false;
       let introAudioTimer = null;
       let bgRevealTimer = null;
+      let focusTimer = null;
+      let blurCommitTimer = null;
 
       let problems = [];
       let answers = [];
@@ -1114,6 +1117,17 @@
         if (bgRevealTimer) {
           clearTimeout(bgRevealTimer);
           bgRevealTimer = null;
+        }
+      }
+
+      function clearStepTimers() {
+        if (focusTimer) {
+          clearTimeout(focusTimer);
+          focusTimer = null;
+        }
+        if (blurCommitTimer) {
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
         }
       }
 
@@ -1341,12 +1355,16 @@
         if (appContainer) appContainer.classList.add("game-mode");
         gameScreen.classList.add("active");
         if (gameBgLayer) gameBgLayer.classList.add("active");
+        try {
+          window.scrollTo(0, 0);
+        } catch (e) {}
         resetGame({ immediateReveal: false });
         renderReportsUI();
       }
 
       function returnToIntroMenu() {
         clearBgRevealTimer();
+        clearStepTimers();
         resetGame({ immediateReveal: false });
         gameScreen.classList.remove("active");
         if (appContainer) appContainer.classList.remove("game-mode");
@@ -1356,10 +1374,8 @@
         startBtnStage.classList.add("visible");
         syncIntroSettingsUI();
         try {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        } catch (e) {
           window.scrollTo(0, 0);
-        }
+        } catch (e) {}
       }
 
       function opSymbol(op) {
@@ -1934,6 +1950,7 @@
       function resetGame(options) {
         const opts = options || {};
         stopTimer();
+        clearStepTimers();
         problems = [];
         for (let i = 0; i < TOTAL_PROBLEMS; i++) {
           problems.push(generateProblemForBlock(i));
@@ -1956,7 +1973,7 @@
         penaltyNote.classList.remove("visible");
         penaltyNote.textContent = "";
         resultBox.classList.remove("visible");
-        render(false);
+        render();
         if (gameScreen.classList.contains("active")) {
           triggerBgThenTasksReveal(Boolean(opts.immediateReveal));
           if (opts.immediateReveal) {
@@ -1965,30 +1982,54 @@
         }
       }
 
-      function scrollStepIntoViewGentle(stepIndex) {
+      function scrollCardIntoViewClean(stepIndex) {
         const cardEl = document.getElementById("card-" + stepIndex);
-        if (!cardEl || typeof cardEl.scrollIntoView !== "function") return;
+        if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
+
         try {
-          cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        } catch (e) {
-          try {
-            cardEl.scrollIntoView();
-          } catch (err) {}
-        }
+          const rect = cardEl.getBoundingClientRect();
+          const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+          const topMargin = 20;
+          const bottomMargin = 160;
+
+          if (rect.top < topMargin) {
+            window.scrollBy({
+              top: Math.round(rect.top - topMargin),
+              left: 0,
+              behavior: "auto"
+            });
+          } else if (rect.bottom > vh - bottomMargin) {
+            window.scrollBy({
+              top: Math.round(rect.bottom - (vh - bottomMargin)),
+              left: 0,
+              behavior: "auto"
+            });
+          }
+        } catch (e) {}
       }
 
       function focusCurrentInput(shouldScroll) {
-        setTimeout(function () {
-          const input = document.getElementById("input-" + currentStep);
+        if (focusTimer) {
+          clearTimeout(focusTimer);
+          focusTimer = null;
+        }
+
+        focusTimer = setTimeout(function () {
+          focusTimer = null;
           if (shouldScroll) {
-            scrollStepIntoViewGentle(currentStep);
+            scrollCardIntoViewClean(currentStep);
           }
+          const input = document.getElementById("input-" + currentStep);
           if (input && !input.disabled) {
             try {
-              input.focus();
-            } catch (err) {}
+              input.focus({ preventScroll: true });
+            } catch (e) {
+              try {
+                input.focus();
+              } catch (err) {}
+            }
           }
-        }, 40);
+        }, 60);
       }
 
       function handleInputChange(index, value) {
@@ -2008,6 +2049,11 @@
       function commitStepIfReady(index) {
         if (isChecked || isAdvancing || index !== currentStep || lockedSteps[index]) return false;
 
+        if (blurCommitTimer) {
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
+        }
+
         const val = answers[index];
         if (!hasMeaningfulValue(val)) {
           if (index === TOTAL_PROBLEMS - 1) {
@@ -2022,19 +2068,23 @@
           isAdvancing = true;
           lockedSteps[index] = true;
           currentStep = index + 1;
-          render(false);
+          render();
           isAdvancing = false;
           focusCurrentInput(true);
           return true;
         } else {
           updateCheckButtonState();
-          scrollStepIntoViewGentle(index);
+          scrollCardIntoViewClean(index);
           return true;
         }
       }
 
       function handleCompareSelect(index, sign) {
         if (isChecked || isAdvancing || index !== currentStep || lockedSteps[index]) return;
+        if (blurCommitTimer) {
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
+        }
         answers[index] = sign;
         startTimerIfNeeded();
 
@@ -2042,13 +2092,13 @@
           isAdvancing = true;
           lockedSteps[index] = true;
           currentStep = index + 1;
-          render(false);
+          render();
           isAdvancing = false;
           focusCurrentInput(true);
         } else {
-          render(false);
+          render();
           updateCheckButtonState();
-          scrollStepIntoViewGentle(index);
+          scrollCardIntoViewClean(index);
         }
       }
 
@@ -2071,6 +2121,7 @@
         if (isChecked) return;
         if (!hasMeaningfulValue(answers[TOTAL_PROBLEMS - 1])) return;
 
+        clearStepTimers();
         isChecked = true;
         lockedSteps = new Array(TOTAL_PROBLEMS).fill(true);
         stopTimer();
@@ -2083,7 +2134,7 @@
         }
 
         const coinCalc = calculateCoinsForAttempt(correctCount, TOTAL_PROBLEMS);
-        render(false);
+        render();
 
         const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
         const newRecord = {
@@ -2129,7 +2180,7 @@
         sendSessionReport(newRecord.id);
       }
 
-      function render(shouldScrollToCurrent) {
+      function render() {
         progressBadge.textContent = isChecked
           ? "Проверка завершена"
           : "Задание " + (currentStep + 1) + " из " + TOTAL_PROBLEMS;
@@ -2157,8 +2208,8 @@
 
           const isDisabled = isChecked || lockedSteps[i] || i !== currentStep;
           const stepHintText = i < TOTAL_PROBLEMS - 1
-            ? "Подтверди введенное значение или перейди к следующему примеру"
-            : "Подтверди введенное значение";
+            ? "Введи ответ и нажми Enter (или перейди к следующему)"
+            : "Введи ответ и нажми «Проверить ответы»";
           const hintHtml = (!isDisabled && p.type !== "compare")
             ? '<div class="step-hint">' + escapeHtml(stepHintText) + "</div>"
             : "";
@@ -2242,11 +2293,21 @@
               });
               inputEl.addEventListener("blur", function (e) {
                 answers[i] = e.target.value;
-                if (i < TOTAL_PROBLEMS - 1) {
-                  commitStepIfReady(i);
-                } else {
+                if (i === TOTAL_PROBLEMS - 1) {
                   updateCheckButtonState();
+                  return;
                 }
+                if (!hasMeaningfulValue(answers[i])) return;
+                if (blurCommitTimer) {
+                  clearTimeout(blurCommitTimer);
+                }
+                const stepSnapshot = i;
+                blurCommitTimer = setTimeout(function () {
+                  blurCommitTimer = null;
+                  if (isChecked || isAdvancing || stepSnapshot !== currentStep || lockedSteps[stepSnapshot]) return;
+                  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+                  commitStepIfReady(stepSnapshot);
+                }, 180);
               });
             }
           }
@@ -2257,7 +2318,7 @@
           previewCard.className = "card preview";
           const previewSymbol = opSymbol(getActiveOps()[0]);
           previewCard.innerHTML =
-            '<div class="card-top"><span>Задание ' + (currentStep + 2) + '</span><span>Появится после ввода ответа</span></div>' +
+            '<div class="card-top"><span>Задание ' + (currentStep + 2) + '</span><span>Следующее задание</span></div>' +
             '<div class="problem-row">' +
               '<div class="expression">' +
                 '<span class="slot empty">000</span>' +
@@ -2292,10 +2353,6 @@
             resetGame({ immediateReveal: true });
           });
           actionsContainer.appendChild(restartBtn);
-        }
-
-        if (shouldScrollToCurrent) {
-          scrollStepIntoViewGentle(currentStep);
         }
       }
 
