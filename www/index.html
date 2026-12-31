@@ -10,10 +10,6 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    html {
-      scroll-behavior: smooth;
-    }
-
     body {
       margin: 0;
       padding: 16px;
@@ -374,8 +370,6 @@
       border-radius: 16px;
       padding: 14px 16px;
       background: rgba(255, 255, 255, 0.94);
-      scroll-margin-top: 16px;
-      scroll-margin-bottom: 180px;
       transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
@@ -558,7 +552,6 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      scroll-margin-bottom: 120px;
     }
 
     .btn {
@@ -618,7 +611,6 @@
       background: rgba(239, 246, 255, 0.96);
       border: 1px solid #bfdbfe;
       display: none;
-      scroll-margin-bottom: 120px;
     }
 
     .result-box.visible {
@@ -1054,6 +1046,7 @@
       let bgRevealTimer = null;
       let focusTimer = null;
       let blurCommitTimer = null;
+      let scrollAnimFrame = null;
 
       let problems = [];
       let answers = [];
@@ -1116,6 +1109,13 @@
       const sumPenaltySub = document.getElementById("sumPenaltySub");
       const sumPendingValue = document.getElementById("sumPendingValue");
       const historyList = document.getElementById("historyList");
+
+      function cancelSmoothScrollAnimation() {
+        if (scrollAnimFrame !== null) {
+          cancelAnimationFrame(scrollAnimFrame);
+          scrollAnimFrame = null;
+        }
+      }
 
       function clearBgRevealTimer() {
         if (bgRevealTimer) {
@@ -1359,6 +1359,7 @@
         if (appContainer) appContainer.classList.add("game-mode");
         gameScreen.classList.add("active");
         if (gameBgLayer) gameBgLayer.classList.add("active");
+        cancelSmoothScrollAnimation();
         try {
           window.scrollTo({ top: 0, left: 0, behavior: "auto" });
         } catch (e) {}
@@ -1369,6 +1370,7 @@
       function returnToIntroMenu() {
         clearBgRevealTimer();
         clearStepTimers();
+        cancelSmoothScrollAnimation();
         resetGame({ immediateReveal: false });
         gameScreen.classList.remove("active");
         if (appContainer) appContainer.classList.remove("game-mode");
@@ -1955,6 +1957,7 @@
         const opts = options || {};
         stopTimer();
         clearStepTimers();
+        cancelSmoothScrollAnimation();
         problems = [];
         for (let i = 0; i < TOTAL_PROBLEMS; i++) {
           problems.push(generateProblemForBlock(i));
@@ -1986,7 +1989,69 @@
         }
       }
 
-      // Направленный скроллинг только к новому заданию без обратных прыжков
+      function getCurrentScrollY() {
+        return window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+      }
+
+      function getMaxScrollY() {
+        const doc = document.documentElement;
+        const body = document.body;
+        const docHeight = Math.max(
+          body ? body.scrollHeight : 0,
+          doc ? doc.scrollHeight : 0
+        );
+        const vh = window.innerHeight || (doc ? doc.clientHeight : 0) || 800;
+        return Math.max(0, docHeight - vh);
+      }
+
+      function animateScrollTo(targetTop, durationMs) {
+        cancelSmoothScrollAnimation();
+        const clampedTarget = Math.max(0, Math.min(getMaxScrollY(), Math.round(targetTop)));
+        const startTop = getCurrentScrollY();
+        const delta = clampedTarget - startTop;
+
+        if (Math.abs(delta) < 2) {
+          try {
+            window.scrollTo({ top: clampedTarget, left: 0, behavior: "auto" });
+          } catch (e) {}
+          return;
+        }
+
+        if (typeof requestAnimationFrame !== "function") {
+          try {
+            window.scrollTo({ top: clampedTarget, left: 0, behavior: "auto" });
+          } catch (e) {}
+          return;
+        }
+
+        const startTime = (typeof performance !== "undefined" && performance.now)
+          ? performance.now()
+          : Date.now();
+        const duration = Math.max(120, durationMs || 240);
+
+        function step(now) {
+          const ts = typeof now === "number" ? now : Date.now();
+          const elapsed = ts - startTime;
+          const progress = Math.min(1, elapsed / duration);
+          // Плавное замедление без рывков в конце
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const nextY = Math.round(startTop + delta * eased);
+
+          try {
+            window.scrollTo({ top: nextY, left: 0, behavior: "auto" });
+          } catch (e) {}
+
+          if (progress < 1) {
+            scrollAnimFrame = requestAnimationFrame(step);
+          } else {
+            scrollAnimFrame = null;
+          }
+        }
+
+        scrollAnimFrame = requestAnimationFrame(step);
+      }
+
+      // Плавная направленная прокрутка так, чтобы текущая карточка и следующее задание оставались на виду над клавиатурой
       function scrollForwardToStep(stepIndex) {
         const cardEl = document.getElementById("card-" + stepIndex);
         if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
@@ -1994,21 +2059,29 @@
         try {
           const rect = cardEl.getBoundingClientRect();
           const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-          const safeBottom = Math.max(240, Math.round(vh * 0.42));
-          const targetTop = 16;
+          const currentY = getCurrentScrollY();
 
-          if (rect.top < targetTop) {
-            window.scrollBy({
-              top: Math.round(rect.top - targetTop),
-              left: 0,
-              behavior: "smooth"
-            });
-          } else if (rect.bottom > vh - safeBottom) {
-            window.scrollBy({
-              top: Math.round(rect.bottom - (vh - safeBottom)),
-              left: 0,
-              behavior: "smooth"
-            });
+          // На Android WebView клавиатура перекрывает нижнюю часть окна, поэтому оставляем запас под неё
+          const keyboardReserve = Math.round(vh * 0.44);
+          const visibleBottomLimit = Math.max(220, vh - keyboardReserve);
+          const previewEl = cardsContainer.querySelector(".card.preview");
+          const previewHeight = previewEl ? Math.min(previewEl.getBoundingClientRect().height + 10, 96) : 84;
+          const topComfort = 16;
+
+          let desiredDelta = 0;
+          if (rect.bottom + previewHeight > visibleBottomLimit) {
+            desiredDelta = (rect.bottom + previewHeight) - visibleBottomLimit;
+          } else if (rect.top < topComfort) {
+            desiredDelta = rect.top - topComfort;
+          }
+
+          // Не прокручиваем «вверх к новому заданию», если оно уже выше комфортного верхнего края
+          if (desiredDelta < 0 && rect.top >= topComfort - 4) {
+            desiredDelta = 0;
+          }
+
+          if (Math.abs(desiredDelta) >= 2) {
+            animateScrollTo(currentY + desiredDelta, 240);
           }
         } catch (e) {}
       }
@@ -2034,7 +2107,7 @@
               } catch (err) {}
             }
           }
-        }, 50);
+        }, 40);
       }
 
       function handleInputChange(index, value) {
