@@ -120,7 +120,7 @@
       transform: translateY(0);
     }
 
-    /* Рабочий экран с фоном bg.jpg и плавным появлением карточек */
+    /* Рабочий экран с фоном bg.jpg */
     .game-screen {
       display: none;
       min-height: 75vh;
@@ -149,19 +149,6 @@
 
     .game-bg-layer.active {
       display: block;
-    }
-
-    .game-content-reveal {
-      opacity: 0;
-      transform: translateY(8px);
-      transition: opacity 0.45s ease, transform 0.45s ease;
-      pointer-events: none;
-    }
-
-    .game-content-reveal.visible {
-      opacity: 1;
-      transform: translateY(0);
-      pointer-events: auto;
     }
 
     .header {
@@ -370,6 +357,8 @@
       border-radius: 16px;
       padding: 14px 16px;
       background: rgba(255, 255, 255, 0.94);
+      scroll-margin-top: 24px;
+      scroll-margin-bottom: 140px;
       transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
@@ -388,7 +377,7 @@
       border-style: dashed;
       border-color: #cbd5e1;
       background: rgba(250, 250, 250, 0.88);
-      opacity: 0.85;
+      opacity: 0.82;
     }
 
     .card.correct {
@@ -552,6 +541,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      scroll-margin-bottom: 120px;
     }
 
     .btn {
@@ -611,6 +601,7 @@
       background: rgba(239, 246, 255, 0.96);
       border: 1px solid #bfdbfe;
       display: none;
+      scroll-margin-bottom: 120px;
     }
 
     .result-box.visible {
@@ -910,93 +901,91 @@
     </section>
 
     <section class="game-screen" id="gameScreen">
-      <div class="game-content-reveal" id="gameContentReveal">
-        <div class="header">
-          <div class="header-left">
-            <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
-            <h1 class="title">Математический тренажёр</h1>
+      <div class="header">
+        <div class="header-left">
+          <button type="button" class="home-btn" id="homeBtn" title="В главное меню" aria-label="В главное меню">🏠</button>
+          <h1 class="title">Математический тренажёр</h1>
+        </div>
+        <div class="stats">
+          <div class="badge" id="progressBadge">Задание 1 из 12</div>
+          <div class="timer-badge" id="timerBadge">00:00</div>
+        </div>
+      </div>
+
+      <div class="mode-subtitle" id="modeSubtitle"></div>
+
+      <div class="cards" id="cardsContainer"></div>
+
+      <div class="actions" id="actionsContainer"></div>
+
+      <div class="result-box" id="resultBox">
+        <p class="result-title" id="resultTitle"></p>
+        <p class="result-text" id="resultText"></p>
+        <div class="penalty-note" id="penaltyNote"></div>
+        <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
+      </div>
+
+      <div class="history-panel" id="historyPanel">
+        <div class="history-header">
+          <h2 class="history-title">Отчёты и монеты Марка</h2>
+          <button type="button" class="btn btn-small" id="retryPendingBtn">Доотправить на почту</button>
+        </div>
+
+        <div class="filters-grid">
+          <div class="field-group">
+            <label class="field-label" for="filterBlockSelect">Блок заданий</label>
+            <select class="select-input" id="filterBlockSelect">
+              <option value="all">Все блоки</option>
+              <option value="problems">Примеры</option>
+              <option value="compare">Сравнение (&lt;, &gt;, =)</option>
+              <option value="equations">Уравнения (X)</option>
+            </select>
           </div>
-          <div class="stats">
-            <div class="badge" id="progressBadge">Задание 1 из 12</div>
-            <div class="timer-badge" id="timerBadge">00:00</div>
+
+          <div class="field-group">
+            <label class="field-label" for="filterPeriodSelect">Период</label>
+            <select class="select-input" id="filterPeriodSelect">
+              <option value="day">Сегодня (день)</option>
+              <option value="week">За 7 дней (неделя)</option>
+              <option value="month">За 30 дней (месяц)</option>
+              <option value="custom">Выбранный период</option>
+              <option value="all">За всё время</option>
+            </select>
           </div>
         </div>
 
-        <div class="mode-subtitle" id="modeSubtitle"></div>
-
-        <div class="cards" id="cardsContainer"></div>
-
-        <div class="actions" id="actionsContainer"></div>
-
-        <div class="result-box" id="resultBox">
-          <p class="result-title" id="resultTitle"></p>
-          <p class="result-text" id="resultText"></p>
-          <div class="penalty-note" id="penaltyNote"></div>
-          <div id="reportStatus" class="report-status" data-state="idle" aria-live="polite"></div>
+        <div class="custom-dates-row" id="customDatesRow">
+          <div class="field-group">
+            <label class="field-label" for="dateFromInput">С даты</label>
+            <input type="date" class="date-input" id="dateFromInput" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="dateToInput">По дату</label>
+            <input type="date" class="date-input" id="dateToInput" />
+          </div>
         </div>
 
-        <div class="history-panel" id="historyPanel">
-          <div class="history-header">
-            <h2 class="history-title">Отчёты и монеты Марка</h2>
-            <button type="button" class="btn btn-small" id="retryPendingBtn">Доотправить на почту</button>
+        <div class="summary-cards">
+          <div class="summary-card">
+            <div class="summary-card-label">Верных задач</div>
+            <div class="summary-card-value" id="sumCorrectValue">0</div>
+            <div class="summary-card-sub" id="sumAttemptsSub">Подходов: 0</div>
           </div>
 
-          <div class="filters-grid">
-            <div class="field-group">
-              <label class="field-label" for="filterBlockSelect">Блок заданий</label>
-              <select class="select-input" id="filterBlockSelect">
-                <option value="all">Все блоки</option>
-                <option value="problems">Примеры</option>
-                <option value="compare">Сравнение (&lt;, &gt;, =)</option>
-                <option value="equations">Уравнения (X)</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label class="field-label" for="filterPeriodSelect">Период</label>
-              <select class="select-input" id="filterPeriodSelect">
-                <option value="day">Сегодня (день)</option>
-                <option value="week">За 7 дней (неделя)</option>
-                <option value="month">За 30 дней (месяц)</option>
-                <option value="custom">Выбранный период</option>
-                <option value="all">За всё время</option>
-              </select>
-            </div>
+          <div class="summary-card">
+            <div class="summary-card-label">Засчитано монет</div>
+            <div class="summary-card-value" id="sumCoinsValue">0</div>
+            <div class="summary-card-sub" id="sumPenaltySub">С 3+ ошибками: 0</div>
           </div>
 
-          <div class="custom-dates-row" id="customDatesRow">
-            <div class="field-group">
-              <label class="field-label" for="dateFromInput">С даты</label>
-              <input type="date" class="date-input" id="dateFromInput" />
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="dateToInput">По дату</label>
-              <input type="date" class="date-input" id="dateToInput" />
-            </div>
+          <div class="summary-card">
+            <div class="summary-card-label">В очереди почты</div>
+            <div class="summary-card-value" id="sumPendingValue">0</div>
+            <div class="summary-card-sub">Сохранено на телефоне</div>
           </div>
-
-          <div class="summary-cards">
-            <div class="summary-card">
-              <div class="summary-card-label">Верных задач</div>
-              <div class="summary-card-value" id="sumCorrectValue">0</div>
-              <div class="summary-card-sub" id="sumAttemptsSub">Подходов: 0</div>
-            </div>
-
-            <div class="summary-card">
-              <div class="summary-card-label">Засчитано монет</div>
-              <div class="summary-card-value" id="sumCoinsValue">0</div>
-              <div class="summary-card-sub" id="sumPenaltySub">С 3+ ошибками: 0</div>
-            </div>
-
-            <div class="summary-card">
-              <div class="summary-card-label">В очереди почты</div>
-              <div class="summary-card-value" id="sumPendingValue">0</div>
-              <div class="summary-card-sub">Сохранено на телефоне</div>
-            </div>
-          </div>
-
-          <div class="history-list" id="historyList"></div>
         </div>
+
+        <div class="history-list" id="historyList"></div>
       </div>
     </section>
   </div>
@@ -1009,7 +998,6 @@
       const GIF_DURATION_MS = 3000;
       const INTRO_AUDIO_DELAY_MS = 500;
       const START_BTN_DELAY_MS = 350;
-      const BG_REVEAL_DELAY_MS = 700;
 
       const STORAGE_KEY = "mark_math_trainer_reports_v1";
       const WEB3FORMS_ACCESS_KEY = "cb63de8b-d152-4e41-9dae-9c9c3350f29f";
@@ -1043,10 +1031,10 @@
       let gifLoadFailed = false;
       let introAudioPlayed = false;
       let introAudioTimer = null;
-      let bgRevealTimer = null;
       let focusTimer = null;
       let blurCommitTimer = null;
-      let scrollAnimFrame = null;
+      let lastStepScrollStep = -1;
+      let lastStepScrollAt = 0;
 
       let problems = [];
       let answers = [];
@@ -1069,7 +1057,6 @@
 
       const appContainer = document.getElementById("appContainer");
       const gameBgLayer = document.getElementById("gameBgLayer");
-      const gameContentReveal = document.getElementById("gameContentReveal");
       const introScreen = document.getElementById("introScreen");
       const introAudio = document.getElementById("introAudio");
       const gifBox = document.getElementById("gifBox");
@@ -1110,20 +1097,6 @@
       const sumPendingValue = document.getElementById("sumPendingValue");
       const historyList = document.getElementById("historyList");
 
-      function cancelSmoothScrollAnimation() {
-        if (scrollAnimFrame !== null) {
-          cancelAnimationFrame(scrollAnimFrame);
-          scrollAnimFrame = null;
-        }
-      }
-
-      function clearBgRevealTimer() {
-        if (bgRevealTimer) {
-          clearTimeout(bgRevealTimer);
-          bgRevealTimer = null;
-        }
-      }
-
       function clearStepTimers() {
         if (focusTimer) {
           clearTimeout(focusTimer);
@@ -1133,26 +1106,6 @@
           clearTimeout(blurCommitTimer);
           blurCommitTimer = null;
         }
-      }
-
-      function triggerBgThenTasksReveal(immediate) {
-        clearBgRevealTimer();
-        if (!gameContentReveal) return;
-
-        gameContentReveal.classList.remove("visible");
-
-        if (immediate) {
-          gameContentReveal.classList.add("visible");
-          return;
-        }
-
-        bgRevealTimer = setTimeout(function () {
-          bgRevealTimer = null;
-          if (gameScreen && gameScreen.classList.contains("active")) {
-            gameContentReveal.classList.add("visible");
-            focusCurrentInput(false);
-          }
-        }, BG_REVEAL_DELAY_MS);
       }
 
       function loadReportsFromStorage() {
@@ -1359,19 +1312,20 @@
         if (appContainer) appContainer.classList.add("game-mode");
         gameScreen.classList.add("active");
         if (gameBgLayer) gameBgLayer.classList.add("active");
-        cancelSmoothScrollAnimation();
         try {
           window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-        } catch (e) {}
-        resetGame({ immediateReveal: false });
+        } catch (e) {
+          try {
+            window.scrollTo(0, 0);
+          } catch (err) {}
+        }
+        resetGame();
         renderReportsUI();
       }
 
       function returnToIntroMenu() {
-        clearBgRevealTimer();
         clearStepTimers();
-        cancelSmoothScrollAnimation();
-        resetGame({ immediateReveal: false });
+        resetGame();
         gameScreen.classList.remove("active");
         if (appContainer) appContainer.classList.remove("game-mode");
         if (gameBgLayer) gameBgLayer.classList.remove("active");
@@ -1381,7 +1335,11 @@
         syncIntroSettingsUI();
         try {
           window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-        } catch (e) {}
+        } catch (e) {
+          try {
+            window.scrollTo(0, 0);
+          } catch (err) {}
+        }
       }
 
       function opSymbol(op) {
@@ -1718,7 +1676,8 @@
           "• Результат: " + rec.correctCount + " из " + rec.totalCount,
           "• " + coinLine,
           "• Время: " + timeText
-        ].join("\n");
+        ].join("
+");
       }
 
       async function transmitRecordToMail(rec) {
@@ -1953,11 +1912,11 @@
         }).join("");
       }
 
-      function resetGame(options) {
-        const opts = options || {};
+      function resetGame() {
         stopTimer();
         clearStepTimers();
-        cancelSmoothScrollAnimation();
+        lastStepScrollStep = -1;
+        lastStepScrollAt = 0;
         problems = [];
         for (let i = 0; i < TOTAL_PROBLEMS; i++) {
           problems.push(generateProblemForBlock(i));
@@ -1980,110 +1939,43 @@
         penaltyNote.classList.remove("visible");
         penaltyNote.textContent = "";
         resultBox.classList.remove("visible");
-        render();
+        render(false);
         if (gameScreen.classList.contains("active")) {
-          triggerBgThenTasksReveal(Boolean(opts.immediateReveal));
-          if (opts.immediateReveal) {
-            focusCurrentInput(false);
-          }
+          focusCurrentInput(false);
         }
       }
 
-      function getCurrentScrollY() {
-        return window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
-      }
-
-      function getMaxScrollY() {
-        const doc = document.documentElement;
-        const body = document.body;
-        const docHeight = Math.max(
-          body ? body.scrollHeight : 0,
-          doc ? doc.scrollHeight : 0
-        );
-        const vh = window.innerHeight || (doc ? doc.clientHeight : 0) || 800;
-        return Math.max(0, docHeight - vh);
-      }
-
-      function animateScrollTo(targetTop, durationMs) {
-        cancelSmoothScrollAnimation();
-        const clampedTarget = Math.max(0, Math.min(getMaxScrollY(), Math.round(targetTop)));
-        const startTop = getCurrentScrollY();
-        const delta = clampedTarget - startTop;
-
-        if (Math.abs(delta) < 2) {
-          try {
-            window.scrollTo({ top: clampedTarget, left: 0, behavior: "auto" });
-          } catch (e) {}
-          return;
-        }
-
-        if (typeof requestAnimationFrame !== "function") {
-          try {
-            window.scrollTo({ top: clampedTarget, left: 0, behavior: "auto" });
-          } catch (e) {}
-          return;
-        }
-
-        const startTime = (typeof performance !== "undefined" && performance.now)
-          ? performance.now()
-          : Date.now();
-        const duration = Math.max(120, durationMs || 240);
-
-        function step(now) {
-          const ts = typeof now === "number" ? now : Date.now();
-          const elapsed = ts - startTime;
-          const progress = Math.min(1, elapsed / duration);
-          // Плавное замедление без рывков в конце
-          const eased = 1 - Math.pow(1 - progress, 3);
-          const nextY = Math.round(startTop + delta * eased);
-
-          try {
-            window.scrollTo({ top: nextY, left: 0, behavior: "auto" });
-          } catch (e) {}
-
-          if (progress < 1) {
-            scrollAnimFrame = requestAnimationFrame(step);
-          } else {
-            scrollAnimFrame = null;
-          }
-        }
-
-        scrollAnimFrame = requestAnimationFrame(step);
-      }
-
-      // Плавная направленная прокрутка так, чтобы текущая карточка и следующее задание оставались на виду над клавиатурой
-      function scrollForwardToStep(stepIndex) {
-        const cardEl = document.getElementById("card-" + stepIndex);
-        if (!cardEl || typeof cardEl.getBoundingClientRect !== "function") return;
-
+      function scrollElementIntoViewSmooth(el) {
+        if (!el) return;
         try {
-          const rect = cardEl.getBoundingClientRect();
-          const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-          const currentY = getCurrentScrollY();
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (e) {
+          try {
+            el.scrollIntoView();
+          } catch (err) {}
+        }
+      }
 
-          // На Android WebView клавиатура перекрывает нижнюю часть окна, поэтому оставляем запас под неё
-          const keyboardReserve = Math.round(vh * 0.44);
-          const visibleBottomLimit = Math.max(220, vh - keyboardReserve);
-          const previewEl = cardsContainer.querySelector(".card.preview");
-          const previewHeight = previewEl ? Math.min(previewEl.getBoundingClientRect().height + 10, 96) : 84;
-          const topComfort = 16;
+      function scrollStepAndActionsIntoView(stepIndex) {
+        const now = Date.now();
+        if (stepIndex === lastStepScrollStep && (now - lastStepScrollAt) < 280) {
+          return;
+        }
+        lastStepScrollStep = stepIndex;
+        lastStepScrollAt = now;
 
-          let desiredDelta = 0;
-          if (rect.bottom + previewHeight > visibleBottomLimit) {
-            desiredDelta = (rect.bottom + previewHeight) - visibleBottomLimit;
-          } else if (rect.top < topComfort) {
-            desiredDelta = rect.top - topComfort;
-          }
-
-          // Не прокручиваем «вверх к новому заданию», если оно уже выше комфортного верхнего края
-          if (desiredDelta < 0 && rect.top >= topComfort - 4) {
-            desiredDelta = 0;
-          }
-
-          if (Math.abs(desiredDelta) >= 2) {
-            animateScrollTo(currentY + desiredDelta, 240);
-          }
-        } catch (e) {}
+        const cardEl = document.getElementById("card-" + stepIndex);
+        if (cardEl) {
+          scrollElementIntoViewSmooth(cardEl);
+        }
+        if (stepIndex === TOTAL_PROBLEMS - 1) {
+          setTimeout(function () {
+            const checkBtn = document.getElementById("checkBtn");
+            if (checkBtn) {
+              scrollElementIntoViewSmooth(checkBtn);
+            }
+          }, 180);
+        }
       }
 
       function focusCurrentInput(shouldScroll) {
@@ -2091,23 +1983,22 @@
           clearTimeout(focusTimer);
           focusTimer = null;
         }
-
         focusTimer = setTimeout(function () {
           focusTimer = null;
-          if (shouldScroll) {
-            scrollForwardToStep(currentStep);
-          }
           const input = document.getElementById("input-" + currentStep);
+          if (shouldScroll) {
+            scrollStepAndActionsIntoView(currentStep);
+          }
           if (input && !input.disabled) {
             try {
-              input.focus({ preventScroll: true });
+              input.focus({ preventScroll: Boolean(shouldScroll) });
             } catch (e) {
               try {
                 input.focus();
               } catch (err) {}
             }
           }
-        }, 40);
+        }, 50);
       }
 
       function handleInputChange(index, value) {
@@ -2146,13 +2037,13 @@
           isAdvancing = true;
           lockedSteps[index] = true;
           currentStep = index + 1;
-          render();
+          render(true);
           isAdvancing = false;
           focusCurrentInput(true);
           return true;
         } else {
           updateCheckButtonState();
-          scrollForwardToStep(index);
+          scrollStepAndActionsIntoView(index);
           return true;
         }
       }
@@ -2170,13 +2061,13 @@
           isAdvancing = true;
           lockedSteps[index] = true;
           currentStep = index + 1;
-          render();
+          render(true);
           isAdvancing = false;
           focusCurrentInput(true);
         } else {
-          render();
+          render(false);
           updateCheckButtonState();
-          scrollForwardToStep(index);
+          scrollStepAndActionsIntoView(index);
         }
       }
 
@@ -2212,7 +2103,7 @@
         }
 
         const coinCalc = calculateCoinsForAttempt(correctCount, TOTAL_PROBLEMS);
-        render();
+        render(false);
 
         const blockName = BLOCK_LABELS[selectedBlock] || "Примеры";
         const newRecord = {
@@ -2256,9 +2147,13 @@
         }
 
         sendSessionReport(newRecord.id);
+
+        setTimeout(function () {
+          scrollElementIntoViewSmooth(resultBox);
+        }, 60);
       }
 
-      function render() {
+      function render(shouldScrollToCurrent) {
         progressBadge.textContent = isChecked
           ? "Проверка завершена"
           : "Задание " + (currentStep + 1) + " из " + TOTAL_PROBLEMS;
@@ -2286,8 +2181,8 @@
 
           const isDisabled = isChecked || lockedSteps[i] || i !== currentStep;
           const stepHintText = i < TOTAL_PROBLEMS - 1
-            ? "Введи ответ и нажми Enter (или перейди к следующему)"
-            : "Введи ответ и нажми «Проверить ответы»";
+            ? "Подтверди введенное значение или перейди к следующему примеру"
+            : "Подтверди введенное значение";
           const hintHtml = (!isDisabled && p.type !== "compare")
             ? '<div class="step-hint">' + escapeHtml(stepHintText) + "</div>"
             : "";
@@ -2396,7 +2291,7 @@
           previewCard.className = "card preview";
           const previewSymbol = opSymbol(getActiveOps()[0]);
           previewCard.innerHTML =
-            '<div class="card-top"><span>Задание ' + (currentStep + 2) + '</span><span>Следующее задание</span></div>' +
+            '<div class="card-top"><span>Задание ' + (currentStep + 2) + '</span><span>Появится после ввода ответа</span></div>' +
             '<div class="problem-row">' +
               '<div class="expression">' +
                 '<span class="slot empty">000</span>' +
@@ -2427,10 +2322,12 @@
           restartBtn.type = "button";
           restartBtn.className = "btn btn-restart";
           restartBtn.textContent = "Начать заново";
-          restartBtn.addEventListener("click", function () {
-            resetGame({ immediateReveal: true });
-          });
+          restartBtn.addEventListener("click", resetGame);
           actionsContainer.appendChild(restartBtn);
+        }
+
+        if (shouldScrollToCurrent) {
+          scrollStepAndActionsIntoView(currentStep);
         }
       }
 
@@ -2519,7 +2416,7 @@
 
       initGradeSelect();
       syncIntroSettingsUI();
-      resetGame({ immediateReveal: false });
+      resetGame();
       renderReportsUI();
       startIntroSequence();
     })();
