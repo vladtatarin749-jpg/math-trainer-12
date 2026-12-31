@@ -996,8 +996,8 @@
       const TOTAL_PROBLEMS = 12;
       const MAX_ALLOWED_ERRORS_FOR_COINS = 2; // 3 и более ошибок отменяют монеты за блок
       const GIF_DURATION_MS = 3000;
-      const INTRO_AUDIO_DELAY_MS = 500;
-      const START_BTN_DELAY_MS = 350;
+      const INTRO_AUDIO_DELAY_MS = 300;
+      const START_BTN_DELAY_MS = 250;
 
       const STORAGE_KEY = "mark_math_trainer_reports_v1";
       const WEB3FORMS_ACCESS_KEY = "cb63de8b-d152-4e41-9dae-9c9c3350f29f";
@@ -1027,10 +1027,12 @@
       let selectedGrade = 1;
       let selectedBlock = "problems";
       let selectedOps = ["+", "-"];
-      let hasChosenOnIntro = false;
       let gifLoadFailed = false;
       let introAudioPlayed = false;
       let introAudioTimer = null;
+      let introRevealTimer = null;
+      let introStartBtnTimer = null;
+      let introRevealed = false;
       let focusTimer = null;
       let blurCommitTimer = null;
       let lastStepScrollStep = -1;
@@ -1108,6 +1110,21 @@
         }
       }
 
+      function clearIntroTimers() {
+        if (introAudioTimer) {
+          clearTimeout(introAudioTimer);
+          introAudioTimer = null;
+        }
+        if (introRevealTimer) {
+          clearTimeout(introRevealTimer);
+          introRevealTimer = null;
+        }
+        if (introStartBtnTimer) {
+          clearTimeout(introStartBtnTimer);
+          introStartBtnTimer = null;
+        }
+      }
+
       function loadReportsFromStorage() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -1151,18 +1168,14 @@
         }
       }
 
-      function clearIntroAudioTimer() {
-        if (introAudioTimer) {
-          clearTimeout(introAudioTimer);
-          introAudioTimer = null;
-        }
-      }
-
       function playIntroAudioOnce() {
         if (!introAudio || introAudioPlayed) return;
         try {
           introAudio.loop = false;
           introAudio.volume = 1;
+          if (introAudio.readyState === 0) {
+            introAudio.load();
+          }
           const playPromise = introAudio.play();
           if (playPromise && typeof playPromise.then === "function") {
             playPromise.then(function () {
@@ -1177,7 +1190,10 @@
       }
 
       function scheduleIntroAudioStart() {
-        clearIntroAudioTimer();
+        if (introAudioTimer) {
+          clearTimeout(introAudioTimer);
+          introAudioTimer = null;
+        }
         if (!introAudio || introAudioPlayed) return;
 
         introAudioTimer = setTimeout(function () {
@@ -1189,12 +1205,14 @@
 
       function handleIntroTapUnlock() {
         if (!introScreen || introScreen.classList.contains("hidden")) {
-          clearIntroAudioTimer();
+          clearIntroTimers();
           unbindIntroAudioUnlock();
           return;
         }
-        clearIntroAudioTimer();
         playIntroAudioOnce();
+        if (!introRevealed) {
+          revealIntroControlsNow();
+        }
       }
 
       function bindIntroAudioUnlock() {
@@ -1210,7 +1228,7 @@
       }
 
       function stopIntroAudio() {
-        clearIntroAudioTimer();
+        clearIntroTimers();
         unbindIntroAudioUnlock();
         if (!introAudio) return;
         try {
@@ -1222,7 +1240,13 @@
       if (coverGif) {
         coverGif.addEventListener("error", function () {
           gifLoadFailed = true;
-          gifBox.innerHTML = '<div class="gif-fallback">Анимация cover.gif не найдена в www/cover.gif</div>';
+          gifBox.innerHTML = '<div class="gif-fallback">Анимация cover.gif не найдена — настройки готовы ниже</div>';
+          revealIntroControlsNow();
+        });
+        coverGif.addEventListener("load", function () {
+          if (!introRevealed && !introRevealTimer) {
+            scheduleIntroReveal();
+          }
         });
       }
 
@@ -1242,6 +1266,34 @@
           gifBox.innerHTML = "";
           gifBox.appendChild(canvas);
         } catch (e) {}
+      }
+
+      function showStartButtonAfterChoice() {
+        if (introStartBtnTimer) {
+          clearTimeout(introStartBtnTimer);
+        }
+        introStartBtnTimer = setTimeout(function () {
+          introStartBtnTimer = null;
+          startBtnStage.classList.add("visible");
+        }, START_BTN_DELAY_MS);
+      }
+
+      function revealIntroControlsNow() {
+        introRevealed = true;
+        freezeGifAtCurrentFrame();
+        introSettingsStage.classList.add("visible");
+        startBtnStage.classList.add("visible");
+      }
+
+      function scheduleIntroReveal() {
+        if (introRevealTimer) {
+          clearTimeout(introRevealTimer);
+        }
+        introRevealTimer = setTimeout(function () {
+          introRevealTimer = null;
+          if (!introScreen || introScreen.classList.contains("hidden")) return;
+          revealIntroControlsNow();
+        }, GIF_DURATION_MS);
       }
 
       function initGradeSelect() {
@@ -1287,23 +1339,11 @@
         }
       }
 
-      function showStartButtonAfterChoice() {
-        hasChosenOnIntro = true;
-        setTimeout(function () {
-          if (hasChosenOnIntro) {
-            startBtnStage.classList.add("visible");
-          }
-        }, START_BTN_DELAY_MS);
-      }
-
       function startIntroSequence() {
+        introRevealed = false;
         bindIntroAudioUnlock();
         scheduleIntroAudioStart();
-        setTimeout(function () {
-          freezeGifAtCurrentFrame();
-          introSettingsStage.classList.add("visible");
-          showStartButtonAfterChoice();
-        }, GIF_DURATION_MS);
+        scheduleIntroReveal();
       }
 
       function enterGameFromIntro() {
@@ -1330,8 +1370,7 @@
         if (appContainer) appContainer.classList.remove("game-mode");
         if (gameBgLayer) gameBgLayer.classList.remove("active");
         introScreen.classList.remove("hidden");
-        introSettingsStage.classList.add("visible");
-        startBtnStage.classList.add("visible");
+        revealIntroControlsNow();
         syncIntroSettingsUI();
         try {
           window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -1676,8 +1715,7 @@
           "• Результат: " + rec.correctCount + " из " + rec.totalCount,
           "• " + coinLine,
           "• Время: " + timeText
-        ].join("
-");
+        ].join("\n");
       }
 
       async function transmitRecordToMail(rec) {
